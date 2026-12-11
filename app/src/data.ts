@@ -101,3 +101,31 @@ export function search(q: string): Hit[] {
     if (city === 'Aligarh') out.push({ kind: 'place', id: 'noida-upsrtc', title: 'Buses to Aligarh', sub: 'From Noida Bus Depot (UPSRTC)', score: 0 }) }
   return out.sort((a, b) => a.score - b.score)
 }
+
+/* ---------- Remote data (API) with bundled sample fallback ---------- */
+// Photos and Hindi names are presentation assets that live in the app, keyed by id/name. Captured from the bundled sample.
+const DEPOT_ART = Object.fromEntries(DEPOTS.map(d => [d.id, { img: d.img, gallery: d.gallery }]))
+const ROUTE_ART = Object.fromEntries(ROUTES.map(r => [r.id, r.img]))
+const STOP_ART = Object.fromEntries(STOPS.map(s => [s.name, { img: s.img, hi: s.hi }]))
+export const DATA = { mode: 'sample' as 'sample' | 'api', sourceName: 'Bundled sample data', verified: false, apiBase: '' }
+
+export function apiBase(): string {
+  try { const q = new URLSearchParams(location.search).get('api'); if (q !== null) localStorage.setItem('ys.api', q); const s = localStorage.getItem('ys.api'); if (s !== null) return s } catch { /* storage blocked */ }
+  return (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3000'
+}
+/** Try the API. Any failure keeps the bundled sample, so the app always opens. */
+export async function loadRemote(timeoutMs = 2500): Promise<void> {
+  const base = apiBase(); if (!base || base === 'off') return
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), timeoutMs)
+  try {
+    const res = await fetch(`${base.replace(/\/$/, '')}/bootstrap`, { signal: ctl.signal }); if (!res.ok) throw new Error(String(res.status))
+    const b = await res.json()
+    if (!Array.isArray(b.depots) || !Array.isArray(b.routes) || !b.depots.length) throw new Error('empty or unexpected response')
+    const depots: Depot[] = b.depots.map((d: any) => ({ ...d, img: DEPOT_ART[d.id]?.img ?? 'depot-shed', gallery: DEPOT_ART[d.id]?.gallery ?? ['depot-lawn', 'depot-teal', 'crowd'] }))
+    const routes: Route[] = b.routes.map((r: any) => ({ ...r, img: ROUTE_ART[r.id] ?? DEPOT_ART[r.depotId]?.img ?? 'stop-shelter' }))
+    const count = (n: string) => routes.filter(r => r.stops.some(s => s.toLowerCase() === n.toLowerCase())).length
+    const stops = (b.stops as { id: string; name: string }[]).map(s => ({ id: s.id, name: s.name, hi: STOP_ART[s.name]?.hi, img: STOP_ART[s.name]?.img ?? 'stop-shelter' })).sort((a, c) => count(c.name) - count(a.name) || a.name.localeCompare(c.name))
+    DEPOTS.splice(0, DEPOTS.length, ...depots); ROUTES.splice(0, ROUTES.length, ...routes); STOPS.splice(0, STOPS.length, ...stops)
+    Object.assign(DATA, { mode: 'api', sourceName: b.source?.name ?? 'API', verified: !!b.source?.verified, apiBase: base })
+  } catch { /* keep sample */ } finally { clearTimeout(t) }
+}

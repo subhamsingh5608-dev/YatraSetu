@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Bell, Bus as BusIcon, Building2, Camera, ChevronRight, Compass, Info, Languages, Contrast, Image as ImageIcon, MapPin, Navigation, Phone, Route as RouteIcon, Search as SearchIcon, SlidersHorizontal, Sparkles, X, Signpost, ArrowLeft, Map as MapIcon, Flag, Clock, Accessibility } from 'lucide-react'
 import { useNav } from './nav'
 import { useStore, useT } from './store'
-import { ALERTS, ALIGARH_SOURCES, CENTRAL, DEPOTS, ROUTES, STOPS, depotById, routeById, search, stopRoutes, stopImg, type Depot } from './data'
+import { DATA, ALERTS, ALIGARH_SOURCES, CENTRAL, DEPOTS, ROUTES, STOPS, depotById, routeById, search, stopRoutes, stopImg, type Depot } from './data'
 import { AppBar, Board, Call, Chip, RouteRow, SaveBtn, Sheet, bg, linkLabel } from './ui'
 
 const Illustrative = () => <span className="tag g" style={{ minHeight: 24, fontSize: 11 }}>Illustrative photo</span>
@@ -243,5 +243,7 @@ export function About() {
   return <div className="screen"><AppBar title="About YatraSetu" /><div className="pad stack">
     <div className="card"><h3>How we label data</h3>
       {([['LIVE', 'A real-time feed, under 10 seconds old.'], ['SCHEDULED', 'A published timetable. Not an observation.'], ['UNVERIFIED', 'A sample or a conflict between sources.'], ['UNAVAILABLE', 'We could not get it, and we will not guess.']] as const).map(([s, t]) => <div key={s} className="row" style={{ marginTop: 12, alignItems: 'flex-start' }}><Chip s={s} /><span>{t}</span></div>)}</div>
+    <div className="card"><div className="row"><b>Data in use</b><span className="sp" /><Chip s={DATA.mode === 'api' ? (DATA.verified ? 'SCHEDULED' : 'UNVERIFIED') : 'UNVERIFIED'}>{DATA.mode === 'api' ? 'From API' : 'Bundled sample'}</Chip></div>
+      <p className="muted" style={{ margin: '6px 0 0' }}>{DATA.sourceName}{DATA.mode === 'api' ? ` · ${DATA.apiBase}` : ''}</p></div>
     <div className="soft"><b>Prototype data</b><p className="muted" style={{ margin: '6px 0 0' }}>A portfolio prototype built from public information. Depot helplines come from DTC. Routes and stops are samples. No bus is shown as live. Photos are illustrative images from the design file, not the real depots.</p></div></div></div>
 }

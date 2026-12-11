@@ -6,3 +6,16 @@ React + TypeScript + Vite clickable prototype. 13 screens, 5-tab dock with per-t
 
 Data lives in app/src/data.ts. Nothing is shown as LIVE; depot helplines are from DTC pages, routes/stops are samples, photos are placeholders.
 Backend: see server/README.md (NestJS + PostgreSQL, GTFS importer, read-only API). Next: point the app at the API, then port to Expo.
+
+## Run the whole thing locally (dummy data)
+
+    # 1. API (needs Node 20+ and PostgreSQL)
+    cd server && npm install
+    export PGHOST=localhost PGUSER=postgres PGDATABASE=yatrasetu   # database must exist: createdb yatrasetu
+    npm run setup:dummy && npm run dev                              # http://localhost:3000
+
+    # 2. App (new terminal)
+    cd app && npm install && npm run dev
+
+The app asks the API for `/bootstrap` on start. If the API is unreachable it uses its bundled sample and says so under Profile > About.
+Point it elsewhere with `?api=https://your-api` (remembered), `?api=off` to force the sample, or `VITE_API_URL` at build time.

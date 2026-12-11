@@ -42,3 +42,12 @@ CREATE TABLE IF NOT EXISTS depot_routes (
   id serial PRIMARY KEY, depot_id text REFERENCES depots(id) ON DELETE CASCADE, route_id text,  -- GTFS route_id, nullable for non-GTFS services
   label text, first_bus text, last_bus text, timing_status text NOT NULL DEFAULT 'UNVERIFIED' CHECK (timing_status IN ('SCHEDULED','UNVERIFIED','UNAVAILABLE')),
   evidence text NOT NULL, confirmed_at date);
+
+-- Per-route presentation metadata (notes and status overrides the feed itself cannot express)
+CREATE TABLE IF NOT EXISTS route_meta (route_id text PRIMARY KEY, note text, times_status text, stops_status text);
+-- Non-GTFS (outstation) services need their own endpoints and stop lists
+ALTER TABLE depot_routes ADD COLUMN IF NOT EXISTS from_name text;
+ALTER TABLE depot_routes ADD COLUMN IF NOT EXISTS to_name text;
+ALTER TABLE depot_routes ADD COLUMN IF NOT EXISTS stops text[];
+ALTER TABLE depot_routes ADD COLUMN IF NOT EXISTS operator text;
+ALTER TABLE depot_routes ADD COLUMN IF NOT EXISTS note text;

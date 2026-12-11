@@ -1,0 +1,7 @@
+route_id,agency_id,route_short_name,route_long_name,route_type
+73,DTC,73,Tilak Nagar - Anand Vihar ISBT,3
+753,DTC,753,Mori Gate - Uttam Nagar,3
+319,DTC,319,Shahdara Terminal - Noida Sector 43,3
+433,DTC,433,Kalkaji Depot,3
+47B,DTC,47B,Kalkaji Depot,3
+411STL,DTC,411STL,Kalkaji Depot,3

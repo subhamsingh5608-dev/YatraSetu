@@ -60,7 +60,7 @@ export async function importGtfs(pool: Pool, feedPath: string, opt: ImportOption
     if (orphan) issues.push(`${orphan} trips reference unknown routes`)
     await pool.query('COMMIT')
     await pool.query("UPDATE import_runs SET finished_at=now(), status='ok', feed_info=$2, counts=$3, issues=$4 WHERE id=$1", [run, feedInfo, counts, JSON.stringify(issues.slice(0, 200))])
-    await pool.query("UPDATE sources SET last_checked=current_date, verification='verified' WHERE id=$1", [opt.sourceId])
+    await pool.query('UPDATE sources SET last_checked=current_date WHERE id=$1', [opt.sourceId])   // verification is a human decision, never set by an import
   } catch (e) {
     await pool.query('ROLLBACK').catch(() => 0)
     await pool.query("UPDATE import_runs SET finished_at=now(), status='failed', issues=$2 WHERE id=$1", [run, JSON.stringify([String(e)])])

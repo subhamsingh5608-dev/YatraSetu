@@ -1,4 +1,5 @@
-import { type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { loadRemote } from './data'
 import { NavProvider, useNav, type Entry, type Tab } from './nav'
 import { StoreProvider, useStore, useT } from './store'
 import * as S from './screens'
@@ -25,4 +26,9 @@ function Shell() {
     <nav className="dock" aria-label="Main">{TABS.map(([k, I]) => <button key={k} aria-current={k === tab ? 'page' : undefined} onClick={() => setTab(k)}><I size={20} aria-hidden />{t(k)}</button>)}</nav>
   </div>
 }
-export default function App() { return <StoreProvider><NavProvider><div className="stage"><Shell /></div></NavProvider></StoreProvider> }
+export default function App() {
+  const [ready, setReady] = useState(false)
+  useEffect(() => { loadRemote().finally(() => setReady(true)) }, [])
+  if (!ready) return <div className="stage"><div className="phone" style={{ placeItems: 'center', display: 'grid' }}><div className="muted" role="status">Loading YatraSetu…</div></div></div>
+  return <StoreProvider><NavProvider><div className="stage"><Shell /></div></NavProvider></StoreProvider>
+}

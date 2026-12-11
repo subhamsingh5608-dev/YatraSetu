@@ -17,7 +17,7 @@ test.before(async () => {
   await import('../src/seed-data').then(async ({ DEPOTS, OUTSTATION, SOURCES }) => {
     for (const s of SOURCES.filter(s => s.id !== 'sample-fixture')) await pool.query('INSERT INTO sources(id,name) VALUES ($1,$2)', [s.id, s.name])
     for (const d of DEPOTS) { await pool.query('INSERT INTO depots(id,name,name_hi,operator,zone,address,lat,lon,stop_name_match,note,source_id,verification) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)', [d.id, d.name, d.name_hi, d.operator, d.zone, d.address, d.lat, d.lon, d.stop_name_match, d.note, d.source_id, d.verification]); for (const [l, n, st] of d.phones) await pool.query('INSERT INTO depot_phones(depot_id,label,number,status) VALUES ($1,$2,$3,$4)', [d.id, l, n, st]) }
-    for (const o of OUTSTATION) await pool.query('INSERT INTO depot_routes(depot_id,label,first_bus,last_bus,timing_status,evidence) VALUES ($1,$2,$3,$4,$5,$6)', [o.depot_id, o.label, o.first_bus, o.last_bus, o.timing_status, o.evidence]) })
+    for (const o of OUTSTATION) await pool.query('INSERT INTO depot_routes(depot_id,label,first_bus,last_bus,timing_status,evidence,from_name,to_name,operator,stops,note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)', [o.depot_id, o.label, o.first_bus, o.last_bus, o.timing_status, o.evidence, o.from_name, o.to_name, o.operator, o.stops, o.note]) })
   app = await create(); await app.init()
 })
 test.after(async () => { await app.close(); await pool.end() })
@@ -71,4 +71,13 @@ test('re-import is idempotent and a broken feed rolls back', async () => {
   assert.equal((await pool.query('select count(*)::int n from stops')).rows[0].n, 8)
   const bad = fs.mkdtempSync('/tmp/badgtfs-'); fs.writeFileSync(path.join(bad, 'agency.txt'), 'agency_id,agency_name\nX,X\n')
   await assert.rejects(importGtfs(pool, bad, { sourceId: 'sample-fixture' })); assert.equal((await pool.query('select count(*)::int n from stops')).rows[0].n, 8)
+})
+
+test('bootstrap: app-shaped data, honest statuses, outstation row, no source auto-verified', async () => {
+  const b = (await api().get('/bootstrap').expect(200)).body
+  assert.equal(b.source.verified, false)   // an import never marks a source verified by itself
+  assert.equal(b.depots.length, 4); assert.equal(b.depots.find((d: any) => d.id === 'kalkaji').phones[0].number, '011-26384349')
+  const r73 = b.routes.find((r: any) => r.id === '73'); assert.equal(r73.from, 'Tilak Nagar'); assert.equal(r73.to, 'Anand Vihar ISBT'); assert.equal(r73.first, '05:07'); assert.equal(r73.timesStatus, 'UNVERIFIED'); assert.equal(r73.depotLink, 'serves-stop')
+  const al = b.routes.find((r: any) => r.id === 'Noida–Aligarh'); assert.equal(al.depotLink, 'confirmed'); assert.equal(al.timesStatus, 'UNVERIFIED'); assert.equal(al.stops.length, 5)
+  assert.ok(b.routes.every((r: any) => r.timesStatus !== 'LIVE'))
 })

@@ -1,0 +1,16 @@
+stop_id,stop_code,stop_name,stop_lat,stop_lon
+tilak,,Tilak Nagar,28.6397,77.087
+naraina,,Naraina Depot,28.6492,77.1513
+dhaula,,Dhaula Kuan,28.5917,77.1625
+moti,,Moti Bagh,28.5812,77.176
+lodhi,,Lodhi Road,28.5918,77.2273
+ito,,ITO,28.6285,77.241
+anand,,Anand Vihar ISBT,28.6469,77.3159
+mori,,Mori Gate,28.667,77.2275
+kashmere,,Kashmere Gate ISBT,28.6676,77.2284
+uttam,,Uttam Nagar,28.619,77.055
+shahdara,,Shahdara Terminal,28.6735,77.2897
+n15,,Noida Sector 15,28.5855,77.3115
+n43,,Noida Sector 43,28.564,77.356
+kalkaji,,Kalkaji Depot,28.5388,77.2679
+noidadepot,,Noida Depot,28.5766,77.3151
