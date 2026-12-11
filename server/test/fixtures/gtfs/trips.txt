@@ -1,0 +1,8 @@
+route_id,service_id,trip_id,trip_headsign,direction_id
+R73,ALL,T73A,Anand Vihar ISBT,0
+R73,ALL,T73B,Anand Vihar ISBT,0
+R73,ALL,T73N,Anand Vihar ISBT,0
+R73,WK,T73W,Anand Vihar ISBT,0
+R73,ALL,T73R,Tilak Nagar,1
+R753,ALL,T753A,Uttam Nagar,0
+R433,ALL,T433A,Nehru Place,0

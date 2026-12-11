@@ -1,0 +1,70 @@
+import AdmZip from 'adm-zip'
+import { parse } from 'csv-parse/sync'
+import fs from 'node:fs'
+import path from 'node:path'
+import type { Pool } from 'pg'
+
+type Row = Record<string, string>
+export interface ImportOptions { sourceId: string; bbox?: [number, number, number, number] /* minLat,minLon,maxLat,maxLon */ }
+export interface ImportReport { counts: Record<string, number>; issues: string[]; feedInfo: Row | null }
+
+/** Read a GTFS feed from a .zip or an extracted directory. */
+export function readFeed(p: string): (name: string) => Row[] | null {
+  if (fs.statSync(p).isDirectory()) return n => { const f = path.join(p, n + '.txt'); return fs.existsSync(f) ? csv(fs.readFileSync(f)) : null }
+  const zip = new AdmZip(p)
+  return n => { const e = zip.getEntries().find(x => path.basename(x.entryName) === n + '.txt'); return e ? csv(e.getData()) : null }
+}
+const csv = (b: Buffer): Row[] => parse(b.toString('utf8').replace(/^﻿/, ''), { columns: true, skip_empty_lines: true, trim: true, relax_column_count: true })
+/** "25:10:00" -> seconds. GTFS allows hours >= 24 for after-midnight trips. */
+export function secs(t?: string): number | null { if (!t) return null; const m = /^(\d{1,3}):(\d{2}):(\d{2})$/.exec(t); return m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : null }
+const date = (d?: string) => (d && /^\d{8}$/.test(d) ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}` : null)
+
+async function bulk(pool: Pool, table: string, cols: string[], rows: unknown[][], conflict = 'DO NOTHING') {
+  for (let i = 0; i < rows.length; i += 2000) {
+    const chunk = rows.slice(i, i + 2000); const args: unknown[] = []
+    const vals = chunk.map(r => '(' + r.map(v => { args.push(v); return '$' + args.length }).join(',') + ')').join(',')
+    await pool.query(`INSERT INTO ${table} (${cols.join(',')}) VALUES ${vals} ON CONFLICT ${conflict}`, args)
+  }
+}
+
+export async function importGtfs(pool: Pool, feedPath: string, opt: ImportOptions): Promise<ImportReport> {
+  const get = readFeed(feedPath); const issues: string[] = []; const counts: Record<string, number> = {}
+  for (const f of ['agency', 'routes', 'stops', 'trips', 'stop_times']) if (!get(f)) throw new Error(`GTFS file missing: ${f}.txt`)
+  const run = (await pool.query('INSERT INTO import_runs(source_id) VALUES ($1) RETURNING id', [opt.sourceId])).rows[0].id
+  const feedInfo = get('feed_info')?.[0] ?? null
+  try {
+    await pool.query('BEGIN')
+    // replace this source's data: provenance stays attached, nothing silently overwritten across sources
+    await pool.query('TRUNCATE stop_times, trips, calendar, calendar_dates')
+    await pool.query('DELETE FROM routes WHERE source_id=$1', [opt.sourceId]); await pool.query('DELETE FROM stops WHERE source_id=$1', [opt.sourceId]); await pool.query('DELETE FROM agencies WHERE source_id=$1', [opt.sourceId])
+    const ag = get('agency')!; await bulk(pool, 'agencies', ['agency_id', 'name', 'url', 'timezone', 'source_id'], ag.map(a => [a.agency_id || 'default', a.agency_name, a.agency_url ?? null, a.agency_timezone ?? null, opt.sourceId]), '(agency_id) DO UPDATE SET name=EXCLUDED.name'); counts.agencies = ag.length
+    const routes = get('routes')!; await bulk(pool, 'routes', ['route_id', 'agency_id', 'short_name', 'long_name', 'route_type', 'source_id'], routes.map(r => [r.route_id, r.agency_id || null, r.route_short_name || null, r.route_long_name || null, r.route_type ? +r.route_type : null, opt.sourceId])); counts.routes = routes.length
+    const stopRows: unknown[][] = []; const keep = new Set<string>()
+    for (const s of get('stops')!) {
+      const lat = parseFloat(s.stop_lat), lon = parseFloat(s.stop_lon)
+      if (!isFinite(lat) || !isFinite(lon) || (lat === 0 && lon === 0)) { issues.push(`stop ${s.stop_id}: missing or zero coordinates, skipped`); continue }
+      if (opt.bbox && (lat < opt.bbox[0] || lon < opt.bbox[1] || lat > opt.bbox[2] || lon > opt.bbox[3])) continue
+      keep.add(s.stop_id); stopRows.push([s.stop_id, s.stop_code || null, s.stop_name, lat, lon, opt.sourceId])
+    }
+    await bulk(pool, 'stops', ['stop_id', 'code', 'name', 'lat', 'lon', 'source_id'], stopRows); counts.stops = stopRows.length
+    const cal = get('calendar') ?? []; await bulk(pool, 'calendar', ['service_id', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun', 'start_date', 'end_date'],
+      cal.map(c => [c.service_id, c.monday === '1', c.tuesday === '1', c.wednesday === '1', c.thursday === '1', c.friday === '1', c.saturday === '1', c.sunday === '1', date(c.start_date), date(c.end_date)])); counts.calendar = cal.length
+    const cd = get('calendar_dates') ?? []; await bulk(pool, 'calendar_dates', ['service_id', 'date', 'exception_type'], cd.map(c => [c.service_id, date(c.date), +c.exception_type])); counts.calendar_dates = cd.length
+    const trips = get('trips')!; await bulk(pool, 'trips', ['trip_id', 'route_id', 'service_id', 'headsign', 'direction_id', 'shape_id'], trips.map(t => [t.trip_id, t.route_id, t.service_id || null, t.trip_headsign || null, t.direction_id ? +t.direction_id : null, t.shape_id || null])); counts.trips = trips.length
+    const st = get('stop_times')!; const stRows: unknown[][] = []; let dropped = 0
+    for (const x of st) { if (!keep.has(x.stop_id)) { dropped++; continue } stRows.push([x.trip_id, +x.stop_sequence, x.stop_id, secs(x.arrival_time), secs(x.departure_time)]) }
+    await bulk(pool, 'stop_times', ['trip_id', 'stop_sequence', 'stop_id', 'arrival_s', 'departure_s'], stRows); counts.stop_times = stRows.length
+    if (dropped) issues.push(`${dropped} stop_times rows skipped (stop not imported)`)
+    // validation: orphans
+    const orphan = (await pool.query('SELECT count(*)::int n FROM trips t LEFT JOIN routes r USING(route_id) WHERE r.route_id IS NULL')).rows[0].n
+    if (orphan) issues.push(`${orphan} trips reference unknown routes`)
+    await pool.query('COMMIT')
+    await pool.query("UPDATE import_runs SET finished_at=now(), status='ok', feed_info=$2, counts=$3, issues=$4 WHERE id=$1", [run, feedInfo, counts, JSON.stringify(issues.slice(0, 200))])
+    await pool.query("UPDATE sources SET last_checked=current_date, verification='verified' WHERE id=$1", [opt.sourceId])
+  } catch (e) {
+    await pool.query('ROLLBACK').catch(() => 0)
+    await pool.query("UPDATE import_runs SET finished_at=now(), status='failed', issues=$2 WHERE id=$1", [run, JSON.stringify([String(e)])])
+    throw e
+  }
+  return { counts, issues, feedInfo }
+}

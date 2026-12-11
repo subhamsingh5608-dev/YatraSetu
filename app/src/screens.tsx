@@ -1,0 +1,247 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Bell, Bus as BusIcon, Building2, Camera, ChevronRight, Compass, Info, Languages, Contrast, Image as ImageIcon, MapPin, Navigation, Phone, Route as RouteIcon, Search as SearchIcon, SlidersHorizontal, Sparkles, X, Signpost, ArrowLeft, Map as MapIcon, Flag, Clock, Accessibility } from 'lucide-react'
+import { useNav } from './nav'
+import { useStore, useT } from './store'
+import { ALERTS, ALIGARH_SOURCES, CENTRAL, DEPOTS, ROUTES, STOPS, depotById, routeById, search, stopRoutes, stopImg, type Depot } from './data'
+import { AppBar, Board, Call, Chip, RouteRow, SaveBtn, Sheet, bg, linkLabel } from './ui'
+
+const Illustrative = () => <span className="tag g" style={{ minHeight: 24, fontSize: 11 }}>Illustrative photo</span>
+
+/* 1 Onboarding */
+export function Onboarding() {
+  const { lang, setLang, setOnboarded, setGps } = useStore()
+  const ask = () => { if (!navigator.geolocation) { setGps('denied'); setOnboarded(true); return }
+    navigator.geolocation.getCurrentPosition(() => { setGps('granted'); setOnboarded(true) }, () => { setGps('denied'); setOnboarded(true) }, { timeout: 4000 }) }
+  return <div style={{ position: 'absolute', inset: 0, ...bg('crowd'), backgroundSize: 'cover', backgroundPosition: 'center' }}>
+    <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,0) 40%)' }} />
+    <div style={{ position: 'absolute', top: 56, left: 24, color: '#fff' }}><div className="row"><BusIcon size={22} /><b style={{ fontSize: 18 }}>YatraSetu</b></div><div style={{ opacity: .85, marginTop: 2 }}>यात्रा सेतु</div></div>
+    <div className="sheet" style={{ position: 'absolute', bottom: 0, animation: 'none', paddingTop: 22, paddingBottom: 24 }}>
+      <h1>Your bus, without the guesswork.</h1>
+      <p className="muted" style={{ fontSize: 15, margin: '8px 0 16px' }}>Depots, routes and timings across Delhi NCR. Every time says whether it is live, scheduled or unconfirmed.</p>
+      <div className="row" style={{ marginBottom: 14 }}><Languages size={18} /><button className="pill sp" aria-pressed={lang === 'en'} onClick={() => setLang('en')}>English</button><button className="pill sp" aria-pressed={lang === 'hi'} onClick={() => setLang('hi')}>हिन्दी</button></div>
+      <button className="btn block" onClick={ask}><Navigation size={18} />Allow location</button>
+      <button className="btn alt block" style={{ marginTop: 10 }} onClick={() => { setGps('denied'); setOnboarded(true) }}>Skip for now</button>
+      <div className="muted" style={{ textAlign: 'center', marginTop: 10 }}>Location only finds your nearest depot. The app works without it.</div>
+    </div></div>
+}
+
+/* shared depot image card */
+function DepotCard({ d, w }: { d: Depot; w?: number }) {
+  const { push } = useNav(); const n = ROUTES.filter(r => r.depotId === d.id).length
+  return <button className="imgcard" style={{ ...bg(d.img), height: 330, width: w ?? '100%' }} onClick={() => push({ name: 'depot', params: { id: d.id } })} aria-label={d.name}>
+    <div className="top"><span className="tag g">{d.zone}</span><span className="wpill">{d.operator}</span></div>
+    <div className="glass"><h2 style={{ fontSize: 21 }}>{d.name}</h2><div style={{ opacity: .9, fontSize: 13.5, margin: '4px 0 10px' }}>{d.hi}</div>
+      <div className="row" style={{ flexWrap: 'wrap' }}><span className="tag g"><Phone size={13} />{d.phones[0].number}</span><span className="tag g"><BusIcon size={13} />{n} {n === 1 ? "route" : "routes"}</span></div></div></button>
+}
+
+/* 2 Home */
+function nearest(lat: number, lng: number) { return [...DEPOTS].sort((a, b) => (a.lat - lat) ** 2 + (a.lng - lng) ** 2 - ((b.lat - lat) ** 2 + (b.lng - lng) ** 2)) }
+export function Home() {
+  const { push, goto, openSheet } = useNav(); const t = useT(); const { gps, setGps, locality, setLocality, saved, setSeg, lang, setLang } = useStore()
+  const [order, setOrder] = useState<string[] | null>(null); const [state, setState] = useState<'idle' | 'probing' | 'timeout'>('idle')
+  const probe = () => { setState('probing'); if (!navigator.geolocation) return setState('timeout'); navigator.geolocation.getCurrentPosition(p => { setOrder(nearest(p.coords.latitude, p.coords.longitude).map(d => d.id)); setGps('granted'); setState('idle') }, () => setState('timeout'), { timeout: 4000 }) }
+  useEffect(() => { if (gps === 'granted') probe() /* eslint-disable-next-line */ }, [])
+  const ids = locality ? [locality, ...DEPOTS.map(d => d.id).filter(i => i !== locality)] : order ?? DEPOTS.map(d => d.id)
+  const list = ids.map(i => depotById(i)!); const pinned = saved.filter(s => s.kind === 'route').slice(0, 2)
+  const cats = [['Buses', BusIcon, 'buses', '#E7F0FD', '#1D6BE0'], ['Routes', RouteIcon, 'routes', '#FDEBD8', '#E8780C'], ['Stops', Signpost, 'stops', '#E4F5EA', '#1F9D55']] as const
+  return <div className="screen"><div className="pad stack" style={{ paddingTop: 16 }}>
+    <div className="row"><div style={{ width: 40, height: 40, borderRadius: 14, background: 'var(--ink)', color: '#fff', display: 'grid', placeItems: 'center' }}><BusIcon size={20} /></div><b style={{ fontSize: 18 }}>YatraSetu</b><span className="sp" />
+      <button className="tag" aria-label="Switch language" onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}><Languages size={14} />{lang === 'en' ? 'EN' : 'हिं'}</button></div>
+    <div><h1>{t('hello')}</h1><p className="muted" style={{ margin: '6px 0 0', fontSize: 15 }}>{t('plan')}</p></div>
+    <button className="search" onClick={() => push({ name: 'search' })} aria-label="Search"><SearchIcon size={20} /><span>{t('search')}</span></button>
+    <div className="row" style={{ justifyContent: 'space-around' }}>{cats.map(([l, I, s, bgc, c]) => <button key={l} className="cat" onClick={() => { setSeg(s); goto('explore', []) }}><span className="b" style={{ background: bgc, color: c }}><I size={26} /></span>{l}</button>)}
+      <button className="cat" onClick={() => goto('depots', [])}><span className="b" style={{ background: '#EEE8FB', color: '#6B43D6' }}><Building2 size={26} /></span>Depots</button></div>
+    {ALERTS.length === 0 && <div className="ribbon"><Bell size={18} style={{ flex: 'none', marginTop: 2 }} /><span><b>No alerts feed yet.</b> A quiet screen does not mean a quiet network.</span></div>}
+    <button className="imgcard" style={{ ...bg('station-blue'), height: 190 }} onClick={() => push({ name: 'search', params: { q: 'Aligarh' } })}>
+      <div className="top"><span className="wpill"><Sparkles size={14} />Popular trip</span></div>
+      <div className="bot"><h2 style={{ color: '#fff' }}>Earliest bus to Aligarh</h2><div style={{ opacity: .9 }}>From Noida · see every departure</div></div></button>
+    <div className="sec"><h3>{locality ? 'Depots near you' : gps === 'granted' ? 'Nearest depots' : 'Depots'}</h3>
+      <button className="tag" onClick={() => openSheet(<Locality onPick={setLocality} />)}><MapPin size={14} />Pick locality</button></div>
+    {state === 'timeout' && <div className="soft muted">Location timed out. <button style={{ fontWeight: 700, color: 'var(--blue)' }} onClick={probe}>Retry GPS</button> or pick a locality.</div>}
+    {state === 'probing' ? <div className="skel" /> : <div className="hscroll">{list.map(d => <DepotCard key={d.id} d={d} w={290} />)}</div>}
+    <div className="sec"><h3>Pinned commute</h3></div>
+    {pinned.length ? pinned.map(p => { const r = routeById(p.id); return r && <RouteRow key={r.id} r={r} /> }) : <button className="soft" style={{ width: '100%', textAlign: 'left' }} onClick={() => { setSeg('routes'); goto('explore', []) }}><b>{t('nodata')}</b><div className="muted">Tap the heart on any route to pin it here.</div></button>}
+    <div className="sec"><h3>Popular stops</h3></div>
+    <div className="hscroll">{STOPS.slice(0, 5).map(s => <button key={s.id} className="imgcard" style={{ ...bg(s.img), width: 160, height: 190 }} onClick={() => push({ name: 'stop', params: { name: s.name } })}><div /><div className="bot" style={{ padding: 12 }}><b>{s.name}</b><div style={{ fontSize: 12, opacity: .9 }}>{stopRoutes(s.name).length} routes</div></div></button>)}</div>
+  </div></div>
+}
+function Locality({ onPick }: { onPick: (l: string | null) => void }) {
+  const { closeSheet } = useNav()
+  return <Sheet title="Where are you?"><div className="stack">{DEPOTS.map(d => <button key={d.id} className="card" style={{ padding: 10 }} onClick={() => { onPick(d.id); closeSheet() }}><div className="row" style={{ gap: 12 }}><div className="thumb" style={{ ...bg(d.img), width: 56, height: 56 }} /><div><b>Near {d.name}</b><div className="muted">{d.zone} · {d.operator}</div></div></div></button>)}
+    <button className="btn alt block" onClick={() => { onPick(null); closeSheet() }}>Clear</button></div></Sheet>
+}
+
+/* 3 Search */
+export function Search({ q0 }: { q0?: string }) {
+  const { push, pop } = useNav(); const { recents, addRecent } = useStore(); const t = useT()
+  const [q, setQ] = useState(q0 ?? ''); const [tab, setTab] = useState('all'); const [busy, setBusy] = useState(false)
+  useEffect(() => { setBusy(true); const x = setTimeout(() => setBusy(false), 120); return () => clearTimeout(x) }, [q])
+  const hits = useMemo(() => search(q), [q]); const shown = hits.filter(h => tab === 'all' || h.kind === tab)
+  const open = (h: typeof hits[number]) => { addRecent(q); push(h.kind === 'route' ? { name: 'route', params: { id: h.id } } : h.kind === 'stop' ? { name: 'stop', params: { name: h.id } } : { name: 'depot', params: { id: h.id } }) }
+  const pic = (h: typeof hits[number]) => h.kind === 'route' ? routeById(h.id)!.img : h.kind === 'stop' ? stopImg(h.id) : depotById(h.id)!.img
+  return <div className="screen">
+    <header className="appbar" style={{ gridTemplateColumns: '44px 1fr' }}><button className="iconbtn" aria-label="Back" onClick={pop}><ArrowLeft size={20} /></button>
+      <label className="search"><SearchIcon size={20} /><input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder={t('search')} aria-label="Search" />{q && <button aria-label="Clear" onClick={() => setQ('')}><X size={18} /></button>}</label></header>
+    <div className="pad stack">
+      {!q && <><div className="label">Recent</div>{recents.length ? <div className="pills">{recents.map(r => <button key={r} className="tag" onClick={() => setQ(r)}>{r}</button>)}</div> : <div className="muted">Nothing yet</div>}
+        <div className="label">Popular</div><div className="pills">{['73', '753', '319', 'Aligarh', 'Kalkaji'].map(r => <button key={r} className="tag" onClick={() => setQ(r)}>{r}</button>)}</div></>}
+      {q && <><div className="pills">{[['all', 'All'], ['route', 'Routes'], ['stop', 'Stops'], ['depot', 'Depots']].map(([k, l]) => <button key={k} className="pill" aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
+        {busy ? <><div className="skel" /><div className="skel" /></> : shown.length ? shown.map(h => h.kind === 'place' ?
+          <button key={h.title} className="imgcard" style={{ ...bg('station-blue'), height: 150 }} onClick={() => push({ name: 'depot', params: { id: h.id } })}><div className="top"><span className="wpill">Destination</span></div><div className="bot"><h3 style={{ color: '#fff' }}>{h.title}</h3><div style={{ opacity: .9 }}>{h.sub}</div></div></button> :
+          <button key={h.kind + h.id} className="card" style={{ padding: 12 }} onClick={() => open(h)}><div className="row" style={{ gap: 12 }}><div className="thumb" style={{ ...bg(pic(h)), width: 60, height: 60 }} />
+            <div style={{ flex: 1 }}><div className="row">{h.kind === 'route' ? <Board id={h.title} /> : <b>{h.title}</b>}<span className="tag" style={{ minHeight: 22, fontSize: 11 }}>{h.kind}</span></div><div className="muted" style={{ marginTop: 4 }}>{h.sub}</div></div><ChevronRight size={18} color="var(--ink-2)" /></div></button>) :
+          <div className="soft"><b>No matches for “{q}”</b><p className="muted">Check the spelling, or try a stop, a depot or a route number.</p><button className="btn sm" onClick={() => setQ('')}>Clear search</button></div>}</>}
+    </div></div>
+}
+
+/* 4 Explore */
+export function Explore() {
+  const { push, openSheet } = useNav(); const { seg, setSeg } = useStore(); const [ops, setOps] = useState<string[]>([])
+  const list = ROUTES.filter(r => !ops.length || ops.includes(r.operator))
+  return <div className="screen"><div className="pad stack" style={{ paddingTop: 16 }}>
+    <div className="row"><h1>Explore</h1><span className="sp" /><button className="iconbtn" aria-label="Filter" onClick={() => openSheet(<Filter ops={ops} set={setOps} />)}><SlidersHorizontal size={20} /></button></div>
+    <div className="pills">{(['routes', 'buses', 'stops'] as const).map(s => <button key={s} className="pill" aria-pressed={seg === s} onClick={() => setSeg(s)}>{s[0].toUpperCase() + s.slice(1)}</button>)}</div>
+    {ops.length > 0 && <div className="muted">Filtering: {ops.join(', ')}</div>}
+    {seg === 'routes' && list.map(r => <RouteRow key={r.id} r={r} />)}
+    {seg === 'buses' && list.map(r => <button key={r.id} className="imgcard" style={{ ...bg(r.img), height: 170 }} onClick={() => push({ name: 'bus', params: { id: r.id } })}><div className="top"><span className="wpill">{r.operator}</span><Chip s="UNAVAILABLE">Plate</Chip></div><div className="bot"><Board id={r.id} w /><div style={{ marginTop: 6, fontWeight: 600 }}>{r.from} → {r.to}</div></div></button>)}
+    {seg === 'stops' && STOPS.map(s => <button key={s.id} className="imgcard" style={{ ...bg(s.img), height: 150 }} onClick={() => push({ name: 'stop', params: { name: s.name } })}><div className="top"><span className="wpill"><Signpost size={14} />{stopRoutes(s.name).length} routes</span></div><div className="bot"><h3 style={{ color: '#fff' }}>{s.name}</h3>{s.hi && <div style={{ opacity: .9 }}>{s.hi}</div>}</div></button>)}
+  </div></div>
+}
+function Filter({ ops, set }: { ops: string[]; set: (o: string[]) => void }) {
+  const { closeSheet } = useNav()
+  return <Sheet title="Filter by operator"><div className="pills">{['DTC', 'UPSRTC', 'DIMTS'].map(o => <button key={o} className="pill" aria-pressed={ops.includes(o)} onClick={() => set(ops.includes(o) ? ops.filter(x => x !== o) : [...ops, o])}>{o}</button>)}</div>
+    <p className="muted">Bus-type filters (AC, low-floor, electric) arrive once the fleet feed is connected.</p><button className="btn block" onClick={closeSheet}>Show results</button></Sheet>
+}
+
+/* 5 Bus detail */
+export function Bus({ id }: { id: string }) {
+  const { push } = useNav(); const r = routeById(id)!; const d = depotById(r.depotId)
+  return <div className="screen"><AppBar title={`Bus ${r.id}`} /><div className="pad stack">
+    <div className="imgcard" style={{ ...bg(r.img), height: 230 }}><div className="top"><span className="wpill">{r.operator}</span><Illustrative /></div><div className="bot"><Board id={r.id} big w /></div></div>
+    <div className="card"><table><tbody><tr><th>Plate number</th><td><Chip s="UNAVAILABLE">Needs vehicle feed</Chip></td></tr><tr><th>Live position</th><td><Chip s="UNAVAILABLE" /></td></tr><tr><th>Timetable</th><td><Chip s={r.timesStatus} /></td></tr></tbody></table></div>
+    <button className="card" onClick={() => push({ name: 'route', params: { id: r.id } })}><div className="info"><div className="b"><RouteIcon size={20} /></div><div className="sp"><div className="label">Route</div><b>{r.from} → {r.to}</b></div><ChevronRight size={18} /></div></button>
+    {d && <button className="card" onClick={() => push({ name: 'depot', params: { id: d.id } })}><div className="info"><div className="b"><Building2 size={20} /></div><div className="sp"><div className="label">Home depot</div><b>{d.name}</b><div className="muted">{linkLabel(r)}</div></div><ChevronRight size={18} /></div></button>}
+  </div></div>
+}
+
+/* 6 Route / 7 Map */
+export function RouteDetail({ id }: { id: string }) {
+  const { push, pop } = useNav(); const r = routeById(id)!; const [dir, setDir] = useState(0); const d = depotById(r.depotId)
+  const stops = dir ? [...r.stops].reverse() : r.stops
+  return <div className="screen"><div className="hero-img" style={{ ...bg(r.img), height: 250 }}>
+    <div className="row" style={{ top: 16, left: 20, right: 20, justifyContent: 'space-between' }}><button className="iconbtn glass" aria-label="Back" onClick={pop}><ArrowLeft size={20} /></button><SaveBtn kind="route" id={r.id} glass /></div>
+    <div style={{ left: 20, bottom: 18 }}><Board id={r.id} big w /></div><div style={{ right: 20, bottom: 18 }}><Illustrative /></div></div>
+  <div className="pad stack">
+    <div><h2>{dir ? `${r.to} → ${r.from}` : `${r.from} → ${r.to}`}</h2><div className="row" style={{ marginTop: 8, flexWrap: 'wrap' }}><Chip s={r.timesStatus} /><span className="tag">{r.operator}</span><span className="tag"><Clock size={13} />{r.first ? `First ${r.first}${r.last ? ` · Last ${r.last}` : ''}` : 'Timetable not loaded'}</span>{r.headway && <span className="tag">{r.headway}</span>}</div></div>
+    {r.note && <div className="ribbon"><Info size={18} style={{ flex: 'none' }} />{r.note}</div>}
+    <div className="row"><button className="pill sp" aria-pressed={dir === 0} onClick={() => setDir(0)}>Outbound</button><button className="pill sp" aria-pressed={dir === 1} onClick={() => setDir(1)}>Return</button></div>
+    <div className="sec"><h3>Stops</h3><Chip s={r.stopsStatus}>{r.stopsStatus === 'UNVERIFIED' ? 'Order unverified' : 'Unavailable'}</Chip></div>
+    <div className="timeline">{stops.map((s, i) => <button key={s + i} className={`tl${/depot/i.test(s) || /ISBT/.test(s) ? ' key' : ''}`} onClick={() => push({ name: 'stop', params: { name: s } })}><b>{s}</b><div className="muted">{i === 0 ? 'Start' : i === stops.length - 1 ? 'End' : ''}</div></button>)}</div>
+    <button className="btn alt block" onClick={() => push({ name: 'routemap', params: { id: r.id } })}><MapIcon size={18} />Map view</button>
+    {d && <button className="card" style={{ padding: 12 }} onClick={() => push({ name: 'depot', params: { id: d.id } })}><div className="row" style={{ gap: 12 }}><div className="thumb" style={bg(d.img)} /><div className="sp"><div className="label">Depot</div><b>{d.name}</b><div className="muted">{linkLabel(r)}</div></div><ChevronRight size={18} /></div></button>}
+  </div></div>
+}
+export function RouteMap({ id }: { id: string }) {
+  const { push } = useNav(); const r = routeById(id)!; const n = r.stops.length; const H = 90 + n * 70
+  return <div className="screen"><AppBar title={`Route ${r.id} · map`} /><div className="pad stack">
+    <div className="card"><svg viewBox={`0 0 340 ${H}`} width="100%" role="img" aria-label="Schematic route map"><path d={r.stops.map((_, i) => `${i ? 'L' : 'M'}${60 + (i % 2) * 120} ${40 + i * 70}`).join(' ')} fill="none" stroke="#0E0E10" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round" />
+      {r.stops.map((s, i) => <g key={s + i} onClick={() => push({ name: 'stop', params: { name: s } })} style={{ cursor: 'pointer' }}><circle cx={60 + (i % 2) * 120} cy={40 + i * 70} r="11" fill={i === 0 || i === n - 1 ? '#E8780C' : '#fff'} stroke="#0E0E10" strokeWidth="3" /><text x={60 + (i % 2) * 120 + 18} y={40 + i * 70 + 5} fontSize="14" fontWeight="600" fill="#0E0E10" style={{ pointerEvents: 'none' }}>{s}</text></g>)}</svg></div>
+    <div className="ribbon"><Info size={18} style={{ flex: 'none' }} /><span><b>Schematic, not to scale.</b> A real map and live bus positions need the map provider and the OTD real-time feed.</span></div></div></div>
+}
+
+/* 8 Stop */
+export function StopDetail({ name }: { name: string }) {
+  const { openSheet, pop } = useNav(); const rs = stopRoutes(name)
+  return <div className="screen"><div className="hero-img" style={{ ...bg(stopImg(name)), height: 230 }}>
+    <div className="row" style={{ top: 16, left: 20, right: 20, justifyContent: 'space-between' }}><button className="iconbtn glass" aria-label="Back" onClick={pop}><ArrowLeft size={20} /></button><SaveBtn kind="stop" id={name} glass /></div>
+    <div style={{ left: 20, bottom: 18, color: '#fff', zIndex: 2 }}><div className="label" style={{ color: '#fff', opacity: .85 }}>Bus stop</div><h2 style={{ color: '#fff' }}>{name}</h2></div></div>
+  <div className="pad stack">
+    <div className="soft"><div className="row"><Clock size={18} /><b>Next buses</b><span className="sp" /><Chip s="UNAVAILABLE">No live feed</Chip></div>
+      <p className="muted" style={{ margin: '8px 0 0' }}>A countdown appears only when a real-time feed is active. Until then, see each route’s scheduled first and last bus.</p></div>
+    <div className="sec"><h3>Routes passing</h3><span className="tag">{rs.length}</span></div>
+    {rs.length ? rs.map(r => <RouteRow key={r.id} r={r} />) : <div className="soft muted">No routes loaded for this stop yet.</div>}
+    <button className="btn alt block" onClick={() => openSheet(<Report what={`Stop: ${name}`} />)}><Camera size={18} />Add photo or report a problem</button>
+  </div></div>
+}
+
+/* 9 Depots / 10 Depot */
+export function Depots() {
+  const [zone, setZone] = useState('All'); const [q, setQ] = useState('')
+  const list = DEPOTS.filter(d => (zone === 'All' || d.zone === zone) && d.name.toLowerCase().includes(q.toLowerCase()))
+  return <div className="screen"><div className="pad stack" style={{ paddingTop: 16 }}><h1>Depots</h1>
+    <label className="search"><SearchIcon size={20} /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search depots" aria-label="Search depots" /></label>
+    <div className="pills">{['All', 'South', 'West', 'East'].map(z => <button key={z} className="pill" aria-pressed={zone === z} onClick={() => setZone(z)}>{z}</button>)}</div>
+    {list.map(d => <DepotCard key={d.id} d={d} />)}
+    {!list.length && <div className="soft">No depots match.</div>}
+    <div className="muted">Showing 4 depots so far. More are added as each depot’s details are confirmed.</div></div></div>
+}
+const Info2 = ({ I, label, children }: { I: typeof MapPin; label: string; children: React.ReactNode }) => <div className="info"><div className="b"><I size={19} /></div><div className="sp"><div className="label">{label}</div>{children}</div></div>
+export function DepotDetail({ id }: { id: string }) {
+  const { push, openSheet, pop } = useNav(); const d = depotById(id)!; const rs = ROUTES.filter(r => r.depotId === d.id)
+  return <div className="screen"><div className="hero-img" style={bg(d.img)}>
+    <div className="row" style={{ top: 16, left: 20, right: 20, justifyContent: 'space-between' }}><button className="iconbtn glass" aria-label="Back" onClick={pop}><ArrowLeft size={20} /></button><SaveBtn kind="depot" id={d.id} glass /></div>
+    <div style={{ left: 20, bottom: 18, zIndex: 2 }}><Illustrative /></div><div style={{ right: 20, bottom: 18, zIndex: 2 }}><span className="wpill">{d.operator}</span></div></div>
+  <div className="pad stack">
+    <div><h1 style={{ fontSize: 27 }}>{d.name}</h1><div className="muted" style={{ fontSize: 15, marginTop: 4 }}>{d.hi}</div>
+      <div className="row" style={{ marginTop: 10, flexWrap: 'wrap' }}><span className="tag">{d.zone} zone</span><span className="tag"><BusIcon size={13} />{rs.length} {rs.length === 1 ? "route" : "routes"}</span></div></div>
+    <div className="hscroll" style={{ marginTop: 4 }}>{d.gallery.map(g => <div key={g} className="thumb" style={{ ...bg(g), width: 120, height: 92, borderRadius: 20 }} />)}</div>
+    <Info2 I={MapPin} label="Address"><div>{d.address}</div><div className="muted">{d.lat.toFixed(4)}, {d.lng.toFixed(4)}</div></Info2>
+    <div className="soft stack">
+      <div className="row"><Phone size={18} /><b>Depot helpline</b></div>
+      {d.phones.map(p => <div key={p.number}><div className="row" style={{ marginBottom: 8 }}><span className="muted sp">{p.label}</span><Chip s={p.status} /></div><Call n={p.number} label={`${p.status === 'UNVERIFIED' ? 'Unconfirmed · ' : ''}${p.number}`} /></div>)}
+      {d.note && <div className="ribbon"><Info size={18} style={{ flex: 'none' }} />{d.note}</div>}
+      {d.operator === 'DTC' && <div className="muted">Can’t reach the depot? {CENTRAL.name}: {CENTRAL.number} · Complaints (toll-free): {CENTRAL.complaint}</div>}
+      {d.operator === 'DTC' && <Call n={CENTRAL.number} label="Call DTC helpline" alt />}</div>
+    <div className="sec"><h3>Buses at this depot</h3><Chip s="UNVERIFIED">{d.id === 'noida-upsrtc' ? 'Sample' : 'Serves depot stop'}</Chip></div>
+    <p className="muted" style={{ margin: 0 }}>{d.id === 'noida-upsrtc' ? 'Outstation services from this depot. Booking sites disagree on timings, so we show them side by side.' : 'These routes call at this depot’s stop. DTC has not published which routes each depot runs, so a confirmed list is pending.'}</p>
+    {rs.length ? rs.map(r => <RouteRow key={r.id} r={r} />) : <div className="soft muted">No routes loaded yet.</div>}
+    {d.id === 'noida-upsrtc' && <div className="card"><h3>Buses to Aligarh: what sources say</h3><div style={{ overflowX: 'auto' }}><table><thead><tr><th>Source</th><th>First</th><th>Last</th><th>Buses</th></tr></thead><tbody>{ALIGARH_SOURCES.map(s => <tr key={s.src}><td>{s.src}</td><td>{s.first}</td><td>{s.last}</td><td>{s.buses}</td></tr>)}</tbody></table></div>
+      <p className="muted" style={{ marginBottom: 0 }}>Snapshots of public listings, Aug–Nov 2026. Call the depot before you travel.</p></div>}
+    <button className="btn alt block" onClick={() => openSheet(<Report what={`Depot: ${d.name}`} />)}><Camera size={18} />Add photo or report a problem</button>
+    <button className="btn alt block" onClick={() => push({ name: 'about' })}><Info size={18} />How we label data</button>
+  </div></div>
+}
+
+function Report({ what }: { what: string }) {
+  const { closeSheet } = useNav(); const { showToast } = useStore(); const key = 'ys.draft.' + what
+  const [txt, setTxt] = useState(() => { try { return sessionStorage.getItem(key) ?? '' } catch { return '' } }); const [kind, setKind] = useState('Photo'); const [sent, setSent] = useState(false)
+  useEffect(() => { try { sessionStorage.setItem(key, txt) } catch { /* ignore */ } }, [txt, key])
+  if (sent) return <Sheet title="Submission received"><p>Thanks. Your {kind.toLowerCase()} for <b>{what}</b> is now <b>pending review</b>. Nothing is published until a moderator approves it.</p><div className="soft muted">Received → Pending review → Approved / Rejected</div><button className="btn block" style={{ marginTop: 12 }} onClick={closeSheet}>Done</button></Sheet>
+  return <Sheet title={what}><div className="stack"><div className="pills">{[['Photo', Camera], ['Wrong info', Flag], ['Missing stop', MapPin]].map(([k]) => <button key={k as string} className="pill" aria-pressed={kind === k} onClick={() => setKind(k as string)}>{k as string}</button>)}</div>
+    {kind === 'Photo' && <div className="row"><button className="btn alt sp"><Camera size={18} />Camera</button><button className="btn alt sp"><ImageIcon size={18} />Gallery</button></div>}
+    <textarea rows={4} value={txt} onChange={e => setTxt(e.target.value)} placeholder="What should we know?" aria-label="Details" />
+    <div className="muted">Draft is kept for 15 minutes if you leave.</div>
+    <button className="btn block" disabled={!txt.trim()} onClick={() => { setSent(true); showToast('Submission received'); try { sessionStorage.removeItem(key) } catch { /* ignore */ } }}>Submit for review</button></div></Sheet>
+}
+
+/* 11 Saved */
+export function Saved() {
+  const { push, goto } = useNav(); const { saved, toggleSaved, setSeg } = useStore(); const [seg, setS] = useState<'route' | 'stop' | 'depot'>('route')
+  const items = saved.filter(s => s.kind === seg)
+  return <div className="screen"><div className="pad stack" style={{ paddingTop: 16 }}><h1>Saved</h1>
+    <div className="pills">{(['route', 'stop', 'depot'] as const).map(s => <button key={s} className="pill" aria-pressed={seg === s} onClick={() => setS(s)}>{s[0].toUpperCase() + s.slice(1)}s</button>)}</div>
+    <div className="muted">Stored on this phone only.</div>
+    {items.length ? items.map(i => { const r = i.kind === 'route' ? routeById(i.id) : null; const d = i.kind === 'depot' ? depotById(i.id) : null; const pic = r?.img ?? d?.img ?? stopImg(i.id)
+      return <div key={i.id} className="row"><button className="card sp" style={{ padding: 10 }} onClick={() => push(i.kind === 'route' ? { name: 'route', params: { id: i.id } } : i.kind === 'stop' ? { name: 'stop', params: { name: i.id } } : { name: 'depot', params: { id: i.id } })}>
+        <div className="row" style={{ gap: 12 }}><div className="thumb" style={{ ...bg(pic), width: 56, height: 56 }} />{r ? <div><Board id={r.id} /><div style={{ fontWeight: 600, marginTop: 4 }}>{r.from} → {r.to}</div></div> : <b>{d?.name ?? i.id}</b>}</div></button>
+        <button className="iconbtn" aria-label="Remove" onClick={() => toggleSaved(i)}><X size={18} /></button></div> }) :
+      <div className="soft" style={{ textAlign: 'center', padding: 28 }}><div style={{ width: 120, height: 90, margin: '0 auto 12px', borderRadius: 24, ...bg('stop-shelter'), backgroundSize: 'cover' }} /><b>No saved {seg === 'route' ? 'lines' : seg + 's'} yet</b><p className="muted">Tap the heart on any {seg} to keep it here.</p><button className="btn sm" onClick={() => { setSeg('routes'); goto(seg === 'depot' ? 'depots' : 'explore', []) }}><Compass size={16} />Explore</button></div>}
+  </div></div>
+}
+
+/* 12 Profile / 13 About */
+export function Profile() {
+  const { lang, setLang, hc, setHc, rm, setRm } = useStore(); const { push } = useNav()
+  const Sw = ({ I, on, set, label }: { I: typeof Contrast; on: boolean; set: (b: boolean) => void; label: string }) => <div className="row" style={{ minHeight: 56 }}><div className="info"><div className="b"><I size={19} /></div></div><span className="sp">{label}</span><button role="switch" aria-checked={on} aria-label={label} className="sw" onClick={() => set(!on)} /></div>
+  return <div className="screen"><div className="pad stack" style={{ paddingTop: 16 }}><h1>Profile</h1>
+    <div className="imgcard" style={{ ...bg('bus-step'), height: 150 }}><div /><div className="bot"><b style={{ fontSize: 18 }}>Commuter</b><div style={{ opacity: .9 }}>Delhi NCR · Guest</div></div></div>
+    <div className="card"><div className="row" style={{ marginBottom: 10 }}><Languages size={18} /><b>Language · भाषा</b></div><div className="row"><button className="pill sp" aria-pressed={lang === 'en'} onClick={() => setLang('en')}>English</button><button className="pill sp" aria-pressed={lang === 'hi'} onClick={() => setLang('hi')}>हिन्दी</button></div></div>
+    <div className="card"><Sw I={Contrast} on={hc} set={setHc} label="High-contrast sunlight mode" /><Sw I={Accessibility} on={rm} set={setRm} label="Reduce motion" /></div>
+    <button className="card" onClick={() => push({ name: 'about' })}><div className="info"><div className="b"><Info size={19} /></div><div className="sp"><b>About & data labels</b><div className="muted">What Live, Scheduled, Unverified and Unavailable mean</div></div><ChevronRight size={18} /></div></button></div></div>
+}
+export function About() {
+  return <div className="screen"><AppBar title="About YatraSetu" /><div className="pad stack">
+    <div className="card"><h3>How we label data</h3>
+      {([['LIVE', 'A real-time feed, under 10 seconds old.'], ['SCHEDULED', 'A published timetable. Not an observation.'], ['UNVERIFIED', 'A sample or a conflict between sources.'], ['UNAVAILABLE', 'We could not get it, and we will not guess.']] as const).map(([s, t]) => <div key={s} className="row" style={{ marginTop: 12, alignItems: 'flex-start' }}><Chip s={s} /><span>{t}</span></div>)}</div>
+    <div className="soft"><b>Prototype data</b><p className="muted" style={{ margin: '6px 0 0' }}>A portfolio prototype built from public information. Depot helplines come from DTC. Routes and stops are samples. No bus is shown as live. Photos are illustrative images from the design file, not the real depots.</p></div></div></div>
+}

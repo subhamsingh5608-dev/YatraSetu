@@ -1,0 +1,4 @@
+route_id,agency_id,route_short_name,route_long_name,route_type
+R73,DTC,73,Tilak Nagar - Anand Vihar ISBT (sample),3
+R753,DTC,753,Mori Gate - Uttam Nagar (sample),3
+R433,DTC,433,Kalkaji Depot - Nehru Place (sample),3

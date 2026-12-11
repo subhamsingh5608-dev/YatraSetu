@@ -1,0 +1,10 @@
+stop_id,stop_code,stop_name,stop_lat,stop_lon
+S1,,Tilak Nagar,28.6397,77.0870
+S2,,Naraina Depot,28.6492,77.1513
+S3,,Dhaula Kuan,28.5917,77.1625
+S4,,Anand Vihar ISBT,28.6469,77.3159
+S5,,Kalkaji Depot,28.5388,77.2679
+S6,,Nehru Place,28.5491,77.2519
+S7,,Mori Gate,28.6670,77.2275
+S8,,Uttam Nagar,28.6190,77.0550
+S9,,Bad Stop,0,0

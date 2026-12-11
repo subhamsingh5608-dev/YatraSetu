@@ -1,0 +1,44 @@
+-- YatraSetu schema v1. Plain PostgreSQL (lat/lon doubles). See db/postgis.sql for the PostGIS upgrade.
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
+CREATE TABLE IF NOT EXISTS sources (          -- data-governance registry (PDF section 9)
+  id text PRIMARY KEY, name text NOT NULL, url text, category text, access_method text, auth text,
+  licence text, last_checked date, verification text NOT NULL DEFAULT 'unverified'
+    CHECK (verification IN ('verified','unverified','stale','unavailable')), refresh text);
+
+CREATE TABLE IF NOT EXISTS import_runs (
+  id serial PRIMARY KEY, source_id text REFERENCES sources(id), started_at timestamptz DEFAULT now(), finished_at timestamptz,
+  status text NOT NULL DEFAULT 'running', feed_info jsonb, counts jsonb, issues jsonb);
+
+CREATE TABLE IF NOT EXISTS agencies (agency_id text PRIMARY KEY, name text NOT NULL, url text, timezone text, source_id text REFERENCES sources(id));
+CREATE TABLE IF NOT EXISTS routes (
+  route_id text PRIMARY KEY, agency_id text, short_name text, long_name text, route_type int, source_id text REFERENCES sources(id));
+CREATE TABLE IF NOT EXISTS stops (
+  stop_id text PRIMARY KEY, code text, name text NOT NULL, lat double precision NOT NULL, lon double precision NOT NULL, source_id text REFERENCES sources(id));
+CREATE TABLE IF NOT EXISTS calendar (
+  service_id text PRIMARY KEY, mon bool, tue bool, wed bool, thu bool, fri bool, sat bool, sun bool, start_date date, end_date date);
+CREATE TABLE IF NOT EXISTS calendar_dates (service_id text, date date, exception_type int, PRIMARY KEY (service_id, date));
+CREATE TABLE IF NOT EXISTS trips (
+  trip_id text PRIMARY KEY, route_id text NOT NULL, service_id text, headsign text, direction_id int, shape_id text);
+CREATE TABLE IF NOT EXISTS stop_times (
+  trip_id text NOT NULL, stop_sequence int NOT NULL, stop_id text NOT NULL, arrival_s int, departure_s int, PRIMARY KEY (trip_id, stop_sequence));
+
+CREATE INDEX IF NOT EXISTS stops_latlon ON stops (lat, lon);
+CREATE INDEX IF NOT EXISTS stops_name_trgm ON stops USING gin (name gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS routes_short_trgm ON routes USING gin (short_name gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS trips_route ON trips (route_id);
+CREATE INDEX IF NOT EXISTS stop_times_stop ON stop_times (stop_id, departure_s);
+
+-- Depots are NOT part of GTFS: they come from DTC/UPSRTC pages and manual confirmation.
+CREATE TABLE IF NOT EXISTS depots (
+  id text PRIMARY KEY, name text NOT NULL, name_hi text, operator text NOT NULL, zone text, address text,
+  lat double precision, lon double precision, stop_name_match text,   -- ILIKE pattern used to find the depot's own bus stop
+  note text, source_id text REFERENCES sources(id), verification text NOT NULL DEFAULT 'unverified');
+CREATE TABLE IF NOT EXISTS depot_phones (
+  id serial PRIMARY KEY, depot_id text REFERENCES depots(id) ON DELETE CASCADE, label text, number text NOT NULL,
+  status text NOT NULL CHECK (status IN ('SCHEDULED','UNVERIFIED','UNAVAILABLE')));
+-- Official depot -> route allotment. Only rows here are 'confirmed'. Proximity is never evidence.
+CREATE TABLE IF NOT EXISTS depot_routes (
+  id serial PRIMARY KEY, depot_id text REFERENCES depots(id) ON DELETE CASCADE, route_id text,  -- GTFS route_id, nullable for non-GTFS services
+  label text, first_bus text, last_bus text, timing_status text NOT NULL DEFAULT 'UNVERIFIED' CHECK (timing_status IN ('SCHEDULED','UNVERIFIED','UNAVAILABLE')),
+  evidence text NOT NULL, confirmed_at date);
