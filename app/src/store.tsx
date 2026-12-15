@@ -5,6 +5,13 @@ interface S { seg: 'routes' | 'buses' | 'stops'; setSeg(s: 'routes' | 'buses' | 
   toast: { msg: string; undo?: () => void } | null; showToast(msg: string, undo?: () => void): void
   gps: 'unknown' | 'granted' | 'denied'; setGps(g: 'unknown' | 'granted' | 'denied'): void; onboarded: boolean; setOnboarded(b: boolean): void
   locality: string | null; setLocality(l: string | null): void; recents: string[]; addRecent(q: string): void }
+import { HI } from './hi'
+let CUR: 'en' | 'hi' = 'en'
+/** Translate a UI string. Reads the language set by the provider during render, so every re-render picks it up. */
+export const tr = (s: string): string => (CUR === 'hi' ? HI[s] ?? s : s)
+/** Depot name in the current language, and the other-language name as a subtitle. */
+export const nm = (d: { name: string; hi?: string }) => (CUR === 'hi' && d.hi ? d.hi : d.name)
+export const nm2 = (d: { name: string; hi?: string }) => (CUR === 'hi' ? d.name : d.hi)
 const C = createContext<S>(null!); export const useStore = () => useContext(C)
 const ld = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d } catch { return d } }
 const sv = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* private mode */ } }
@@ -16,10 +23,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => sv('ys.lang', lang), [lang]); useEffect(() => sv('ys.hc', hc), [hc]); useEffect(() => sv('ys.rm', rm), [rm]); useEffect(() => sv('ys.saved', saved), [saved])
   useEffect(() => sv('ys.gps', gps), [gps]); useEffect(() => sv('ys.onb', onboarded), [onboarded]); useEffect(() => sv('ys.loc', locality), [locality]); useEffect(() => sv('ys.recents', recents), [recents])
   useEffect(() => { document.documentElement.dataset.hc = hc ? '1' : ''; document.documentElement.dataset.rm = rm ? '1' : ''; document.documentElement.lang = lang }, [hc, rm, lang])
+  CUR = lang
   const same = (a: SavedItem, b: SavedItem) => a.kind === b.kind && a.id === b.id
   const showToast = useCallback((msg: string, undo?: () => void) => { setToast({ msg, undo }); setTimeout(() => setToast(t => (t && t.msg === msg ? null : t)), 5000) }, [])
   const isSaved = (i: SavedItem) => saved.some(s => same(s, i))
-  const toggleSaved = (i: SavedItem) => { if (isSaved(i)) { setSaved(s => s.filter(x => !same(x, i))); showToast('Removed from Saved', () => setSaved(s => [...s, i])) } else { setSaved(s => [...s, i]); showToast('Saved') } }
+  const toggleSaved = (i: SavedItem) => { if (isSaved(i)) { setSaved(s => s.filter(x => !same(x, i))); showToast(tr('Removed from Saved'), () => setSaved(s => [...s, i])) } else { setSaved(s => [...s, i]); showToast(tr('Added to Saved')) } }
   const addRecent = (q: string) => setRecents(r => [q, ...r.filter(x => x !== q)].slice(0, 5))
   return <C.Provider value={{ seg, setSeg, lang, setLang, hc, setHc, rm, setRm, saved, isSaved, toggleSaved, toast, showToast, gps, setGps, onboarded, setOnboarded, locality, setLocality, recents, addRecent }}>{children}</C.Provider>
 }

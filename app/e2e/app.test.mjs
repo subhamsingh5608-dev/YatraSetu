@@ -70,3 +70,10 @@ test('offline: falls back to the saved copy and says so', { skip: !API }, async 
   assert.ok(await p.getByText('Offline.').isVisible()); await tab(p, /Profile/).click(); await p.getByText('About & data labels').click()
   assert.ok(await p.locator('.chip:visible', { hasText: 'Saved copy' }).first().isVisible())
 })
+
+test('Hindi: home and depot pages use Hindi for UI text', async () => {
+  const { page: p } = await open('off'); await tab(p, /Profile/).click(); await p.getByRole('button', { name: 'हिन्दी' }).first().click(); await tab(p, /होम/).click()
+  assert.ok(await p.getByText('सुप्रभात, यात्री').isVisible()); assert.ok(await p.getByText('Good morning').count() === 0)
+  await tab(p, /डिपो/).click(); await p.locator('h2:visible', { hasText: 'कालकाजी डिपो' }).first().click()   // depot names switch language too
+  assert.ok(await p.getByText('डिपो हेल्पलाइन').first().isVisible()); assert.equal(await p.getByText('Depot helpline').count(), 0)
+})

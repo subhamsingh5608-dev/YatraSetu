@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { loadRemote } from './data'
 import { NavProvider, useNav, type Entry, type Tab } from './nav'
-import { StoreProvider, useStore, useT } from './store'
+import { StoreProvider, useStore, useT, tr } from './store'
 import * as S from './screens'
 import { Home, Compass, Building2, Heart, User } from 'lucide-react'
 
@@ -22,13 +22,13 @@ function Shell() {
     <div className="panes">{TABS.map(([k]) => <div key={k} className="pane" data-off={k === tab ? '' : '1'}>
       {stacks[k].map((e, i) => <div key={i} className={`layer${i ? " pushed" : ""}`} data-off={i === stacks[k].length - 1 ? '' : '1'}>{render(e)}</div>)}</div>)}
       {sheet}
-      {toast && <div className="toast" role="status"><span style={{ flex: 1 }}>{toast.msg}</span>{toast.undo && <button onClick={() => { toast.undo!(); showToast('Restored') }}>Undo</button>}</div>}</div>
+      {toast && <div className="toast" role="status"><span style={{ flex: 1 }}>{toast.msg}</span>{toast.undo && <button onClick={() => { toast.undo!(); showToast(tr('Restored')) }}>{tr('Undo')}</button>}</div>}</div>
     <nav className="dock" aria-label="Main">{TABS.map(([k, I]) => <button key={k} aria-current={k === tab ? 'page' : undefined} onClick={() => setTab(k)}><I size={20} aria-hidden />{t(k)}</button>)}</nav>
   </div>
 }
 export default function App() {
   const [ready, setReady] = useState(false)
   useEffect(() => { loadRemote().finally(() => setReady(true)) }, [])
-  if (!ready) return <div className="stage"><div className="phone" style={{ placeItems: 'center', display: 'grid' }}><div className="muted" role="status">Loading YatraSetu…</div></div></div>
+  if (!ready) return <div className="stage"><div className="phone" style={{ placeItems: 'center', display: 'grid' }}><div className="muted" role="status">{tr('Loading YatraSetu…')}</div></div></div>
   return <StoreProvider><NavProvider><div className="stage"><Shell /></div></NavProvider></StoreProvider>
 }
