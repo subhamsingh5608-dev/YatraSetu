@@ -1,0 +1,52 @@
+name: CI
+on: { push: { branches: [main] }, pull_request: {} }
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: yatrasetu }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env: { PGHOST: localhost, PGPORT: '5432', PGUSER: postgres, PGPASSWORD: postgres, PGDATABASE: yatrasetu }
+    defaults: { run: { working-directory: server } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: server/package-lock.json }
+      - run: npm ci
+      - run: npx tsc -p . --noEmit
+      - run: npm test
+  app:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: yatrasetu }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env: { PGHOST: localhost, PGPORT: '5432', PGUSER: postgres, PGPASSWORD: postgres, PGDATABASE: yatrasetu }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Start API with dummy data
+        working-directory: server
+        run: |
+          npm ci
+          npm run setup:dummy
+          (PORT=3055 npm run dev > /tmp/api.log 2>&1 &)
+      - name: Build app
+        working-directory: app
+        run: |
+          npm ci
+          npx tsc -b
+          npm run build
+      - name: End-to-end tests
+        working-directory: app
+        run: |
+          npx playwright install --with-deps chromium
+          (npx vite preview --port 4174 > /tmp/preview.log 2>&1 &)
+          npx wait-on -t 60000 http://localhost:3055/health http://localhost:4174
+          API_URL=http://localhost:3055 BASE_URL=http://localhost:4174 npm run e2e
