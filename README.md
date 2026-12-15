@@ -19,3 +19,11 @@ Backend: see server/README.md (NestJS + PostgreSQL, GTFS importer, read-only API
 
 The app asks the API for `/bootstrap` on start. If the API is unreachable it uses its bundled sample and says so under Profile > About.
 Point it elsewhere with `?api=https://your-api` (remembered), `?api=off` to force the sample, or `VITE_API_URL` at build time.
+
+## Docs for the case study
+`docs/usability-test-plan.md` · `docs/user-flows.md` · `docs/information-architecture.md` · `docs/iteration-log.md` · `DESIGN_GUIDELINES.md`
+
+## Tests
+- Server: `cd server && npm test` (needs PostgreSQL)
+- App end-to-end: `cd app && npm run build && npx vite preview --port 4174` then `BASE_URL=http://localhost:4174 API_URL=http://localhost:3055 npm run e2e`
+- CI runs both on every push (`.github/workflows/ci.yml`).
