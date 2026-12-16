@@ -50,3 +50,13 @@ jobs:
           (npx vite preview --port 4174 > /tmp/preview.log 2>&1 &)
           npx wait-on -t 60000 http://localhost:3055/health http://localhost:4174
           API_URL=http://localhost:3055 BASE_URL=http://localhost:4174 npm run e2e
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+        working-directory: mobile
+      - run: npm run typecheck
+        working-directory: mobile

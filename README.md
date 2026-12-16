@@ -27,3 +27,6 @@ Point it elsewhere with `?api=https://your-api` (remembered), `?api=off` to forc
 - Server: `cd server && npm test` (needs PostgreSQL)
 - App end-to-end: `cd app && npm run build && npx vite preview --port 4174` then `BASE_URL=http://localhost:4174 API_URL=http://localhost:3055 npm run e2e`
 - CI runs both on every push (`.github/workflows/ci.yml`).
+
+## Mobile (Android)
+See [mobile/README.md](mobile/README.md). The web and mobile apps share `shared/` (data layer, API client, Hindi strings).
