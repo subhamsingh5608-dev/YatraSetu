@@ -1,0 +1,32 @@
+// generated from assets/img (React Native needs static require paths)
+import type { ImageSourcePropType } from 'react-native'
+const M: Record<string, ImageSourcePropType> = {
+  'bus-step': require('../assets/img/bus-step.jpg'),
+  'crowd': require('../assets/img/crowd.jpg'),
+  'crowd-board': require('../assets/img/crowd-board.jpg'),
+  'depot-green': require('../assets/img/depot-green.jpg'),
+  'depot-lawn': require('../assets/img/depot-lawn.jpg'),
+  'depot-mixed': require('../assets/img/depot-mixed.jpg'),
+  'depot-orange': require('../assets/img/depot-orange.jpg'),
+  'depot-pump': require('../assets/img/depot-pump.jpg'),
+  'depot-red': require('../assets/img/depot-red.jpg'),
+  'depot-shed': require('../assets/img/depot-shed.jpg'),
+  'depot-solar': require('../assets/img/depot-solar.jpg'),
+  'depot-teal': require('../assets/img/depot-teal.jpg'),
+  'queue': require('../assets/img/queue.jpg'),
+  'shelter': require('../assets/img/shelter.jpg'),
+  'station-blue': require('../assets/img/station-blue.jpg'),
+  'stop-blue': require('../assets/img/stop-blue.jpg'),
+  'stop-board': require('../assets/img/stop-board.jpg'),
+  'stop-map': require('../assets/img/stop-map.jpg'),
+  'stop-night': require('../assets/img/stop-night.jpg'),
+  'stop-queue': require('../assets/img/stop-queue.jpg'),
+  'stop-queue2': require('../assets/img/stop-queue2.jpg'),
+  'stop-red': require('../assets/img/stop-red.jpg'),
+  'stop-shelter': require('../assets/img/stop-shelter.jpg'),
+  'stop-yellow': require('../assets/img/stop-yellow.jpg'),
+  'terminal': require('../assets/img/terminal.jpg'),
+  'upsrtc-yard': require('../assets/img/upsrtc-yard.jpg'),
+  'upsrtc-yard2': require('../assets/img/upsrtc-yard2.jpg'),
+}
+export const imgSrc = (n: string): ImageSourcePropType => M[n] ?? M['stop-shelter']
