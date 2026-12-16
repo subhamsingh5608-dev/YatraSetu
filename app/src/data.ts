@@ -29,7 +29,7 @@ export const DEPOTS: Depot[] = [
     note: 'The number printed on the DTC site looks incomplete. Use the DTC central helpline until it is confirmed.' },
   { id: 'noida-upsrtc', name: 'Noida Bus Depot (UPSRTC)', hi: 'नोएडा बस डिपो (यूपीएसआरटीसी)', operator: 'UPSRTC', zone: 'East',
     address: 'UPSRTC Noida bus station, Noida, Uttar Pradesh', lat: 28.5707, lng: 77.3260,
-    img: 'station-blue', gallery: ['terminal', 'crowd-board', 'queue'], phones: [
+    img: 'station-blue', gallery: ['terminal', 'crowd-board', 'queue', 'upsrtc-yard', 'upsrtc-yard2'], phones: [
       { label: 'UPSRTC toll-free', number: '1800 180 2877', status: 'SCHEDULED' },
       { label: 'Noida regional manager', number: '8726005089', status: 'UNVERIFIED' }],
     note: 'Outstation services (Aligarh, Mathura, Agra). The manager number comes from a third-party directory.' },
