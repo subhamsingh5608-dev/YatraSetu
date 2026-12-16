@@ -14,3 +14,8 @@ Two kinds of entries: **design reviews** (feedback from the designer/owner) and 
 
 ## Usability rounds
 Round 1: not run. Use `usability-test-plan.md`. Record: date, participants, top 5 issues, severity, change made, retest result.
+
+## Review 7: accessibility pass (axe-core)
+Found: label/visible-text mismatch (language button, depot cards, home search), low contrast on SCHEDULED chips, heading order (h1 to h3), content outside landmarks.
+Changed: blue darkened to #1458BD; one h1 per screen then h2 sections; each screen is a `<main>`; accessible names now contain the visible text; all font sizes in rem; new Profile setting Text size (Normal / Large / Largest) with no horizontal overflow at the largest size.
+Guard: an e2e test fails the build on any serious or critical axe violation (home, depots, depot detail, profile, at largest text).

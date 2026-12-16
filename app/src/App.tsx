@@ -20,7 +20,7 @@ function Shell() {
   if (!onboarded) return <div className="phone"><S.Onboarding /></div>
   return <div className="phone">
     <div className="panes">{TABS.map(([k]) => <div key={k} className="pane" data-off={k === tab ? '' : '1'}>
-      {stacks[k].map((e, i) => <div key={i} className={`layer${i ? " pushed" : ""}`} data-off={i === stacks[k].length - 1 ? '' : '1'}>{render(e)}</div>)}</div>)}
+      {stacks[k].map((e, i) => <main key={i} className={`layer${i ? " pushed" : ""}`} data-off={i === stacks[k].length - 1 ? '' : '1'}>{render(e)}</main>)}</div>)}
       {sheet}
       {toast && <div className="toast" role="status"><span style={{ flex: 1 }}>{toast.msg}</span>{toast.undo && <button onClick={() => { toast.undo!(); showToast(tr('Restored')) }}>{tr('Undo')}</button>}</div>}</div>
     <nav className="dock" aria-label="Main">{TABS.map(([k, I]) => <button key={k} aria-current={k === tab ? 'page' : undefined} onClick={() => setTab(k)}><I size={20} aria-hidden />{t(k)}</button>)}</nav>

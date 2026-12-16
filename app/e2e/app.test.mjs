@@ -6,7 +6,7 @@ const { chromium } = createRequire(import.meta.url)('playwright')
 const BASE = process.env.BASE_URL ?? 'http://localhost:4174'
 const API = process.env.API_URL ?? ''
 let browser
-test.before(async () => { browser = await chromium.launch() })
+test.before(async () => { browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined }) })
 test.after(async () => { await browser.close() })
 async function open(query, ctx) {
   const page = await (ctx ?? (await browser.newContext({ viewport: { width: 460, height: 900 } }))).newPage()
@@ -76,4 +76,20 @@ test('Hindi: home and depot pages use Hindi for UI text', async () => {
   assert.ok(await p.getByText('सुप्रभात, यात्री').isVisible()); assert.ok(await p.getByText('Good morning').count() === 0)
   await tab(p, /डिपो/).click(); await p.locator('h2:visible', { hasText: 'कालकाजी डिपो' }).first().click()   // depot names switch language too
   assert.ok(await p.getByText('डिपो हेल्पलाइन').first().isVisible()); assert.equal(await p.getByText('Depot helpline').count(), 0)
+})
+
+test('accessibility: no serious or critical axe violations on key screens (normal and largest text)', async () => {
+  const axeSrc = (await import('node:fs')).readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
+  const ctx = await browser.newContext({ viewport: { width: 460, height: 900 } })
+  await ctx.addInitScript(() => localStorage.setItem('ys.fs', '"xl"'))
+  const { page: p } = await open('off', ctx)
+  const bad = []
+  const scan = async name => { await p.waitForTimeout(300); await p.evaluate(axeSrc)
+    const r = await p.evaluate(async () => await axe.run(document, { resultTypes: ['violations'] }))
+    for (const v of r.violations) if (v.impact === 'serious' || v.impact === 'critical') bad.push(`${name}: ${v.id} (${v.nodes[0].target.join(' ')})`) }
+  await scan('home')
+  await tab(p, /Depots/).click(); await scan('depots')
+  await p.locator('h2:visible', { hasText: 'Kalkaji Depot' }).first().click(); await scan('depot detail')
+  await tab(p, /Profile/).click(); await scan('profile')
+  assert.deepEqual(bad, [])
 })
