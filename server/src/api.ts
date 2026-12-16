@@ -19,8 +19,6 @@ export class MetaController {
   @Get('health') async health() { await this.pg.q('select 1'); return { ok: true } }
   @Get('sources') sources() { return this.pg.q('select * from sources order by id') }
   @Get('imports') imports() { return this.pg.q('select id, source_id, started_at, finished_at, status, counts, issues from import_runs order by id desc limit 20') }
-  /** Real-time is not connected. The API says so rather than inventing arrivals. */
-  @Get('realtime/status') rt() { return { status: 'UNAVAILABLE' as Status, reason: 'No authorised OTD real-time feed is configured. Nothing is shown as LIVE.' } }
   @Get('search') async search(@Query('q') q = '') {
     q = q.trim(); if (!q) return { routes: [], stops: [], depots: [] }
     const [routes, stops, depots] = await Promise.all([
@@ -112,17 +110,22 @@ export class BootstrapController {
     const run = await this.pg.one(`select ir.source_id, s.name, s.verification, ir.finished_at from import_runs ir join sources s on s.id=ir.source_id where ir.status='ok' order by ir.id desc limit 1`)
     const verified = run?.verification === 'verified'
     const depots = await this.pg.q(`select d.*, coalesce((select json_agg(json_build_object('label',label,'number',number,'status',status) order by id) from depot_phones p where p.depot_id=d.id),'[]') phones from depots d order by d.name`)
-    const routes = await this.pg.q(`select r.route_id, r.short_name, a.name agency_name, a.agency_id from routes r left join agencies a using(agency_id) order by r.short_name limit 300`)
-    const reps = await this.pg.q(`select distinct on (t.route_id) t.route_id, t.trip_id from trips t join stop_times st using(trip_id) where coalesce(t.direction_id,0)=0 group by t.route_id, t.trip_id order by t.route_id, count(*) desc`)
-    const stopsByTrip = await this.pg.q(`select st.trip_id, s.name, st.stop_sequence from stop_times st join stops s using(stop_id) where st.trip_id = any($1) order by st.trip_id, st.stop_sequence`, [reps.map(r => r.trip_id)])
-    const span = await this.pg.q(`select t.route_id, min(st.departure_s) first_s, max(st.departure_s) last_s from trips t join stop_times st on st.trip_id=t.trip_id and st.stop_sequence=(select min(stop_sequence) from stop_times x where x.trip_id=t.trip_id) where coalesce(t.direction_id,0)=0 group by t.route_id`)
-    const head = await this.pg.q(`with f as (select t.route_id, st.departure_s from trips t join stop_times st on st.trip_id=t.trip_id and st.stop_sequence=(select min(stop_sequence) from stop_times x where x.trip_id=t.trip_id) where coalesce(t.direction_id,0)=0),
-      g as (select route_id, departure_s - lag(departure_s) over (partition by route_id order by departure_s) gap from f) select route_id, percentile_cont(0.5) within group (order by gap) med from g where gap > 0 group by route_id`)
     const meta = await this.pg.q('select * from route_meta'); const links = await this.pg.q(`select distinct d.id depot_id, st.stop_id, t.route_id from depots d join stops s on s.name ilike d.stop_name_match join stop_times st on st.stop_id=s.stop_id join trips t using(trip_id) where d.stop_name_match is not null`)
     const confirmed = await this.pg.q('select * from depot_routes order by id')
+    // Which routes to ship: first the ones the app talks about (curated meta, depot-linked, confirmed), then fill to 300. Real feeds have thousands of routes.
+    const metaKeys = meta.map((m: any) => m.route_id as string)
+    const must = await this.pg.q(`select r.route_id from routes r where r.route_id = any($1) or r.short_name = any($2) or regexp_replace(r.short_name,'(UP|DOWN)$','') = any($2)`, [[...metaKeys, ...links.map((l: any) => l.route_id), ...confirmed.map((c: any) => c.route_id).filter(Boolean)], metaKeys])
+    const routes = await this.pg.q(`select r.route_id, r.short_name, a.name agency_name, a.agency_id from routes r left join agencies a using(agency_id)
+      order by (r.route_id = any($1)) desc, r.short_name limit 300`, [must.map((r: any) => r.route_id)])
+    const ids = routes.map((r: any) => r.route_id)
+    const reps = await this.pg.q(`select distinct on (t.route_id) t.route_id, t.trip_id from trips t join stop_times st using(trip_id) where t.route_id = any($1) and coalesce(t.direction_id,0)=0 group by t.route_id, t.trip_id order by t.route_id, count(*) desc`, [ids])
+    const stopsByTrip = await this.pg.q(`select st.trip_id, s.name, st.stop_sequence from stop_times st join stops s using(stop_id) where st.trip_id = any($1) order by st.trip_id, st.stop_sequence`, [reps.map(r => r.trip_id)])
+    const span = await this.pg.q(`select t.route_id, min(st.departure_s) first_s, max(st.departure_s) last_s from trips t join stop_times st on st.trip_id=t.trip_id and st.stop_sequence=(select min(stop_sequence) from stop_times x where x.trip_id=t.trip_id) where t.route_id = any($1) and coalesce(t.direction_id,0)=0 group by t.route_id`, [ids])
+    const head = await this.pg.q(`with f as (select t.route_id, st.departure_s from trips t join stop_times st on st.trip_id=t.trip_id and st.stop_sequence=(select min(stop_sequence) from stop_times x where x.trip_id=t.trip_id) where t.route_id = any($1) and coalesce(t.direction_id,0)=0),
+      g as (select route_id, departure_s - lag(departure_s) over (partition by route_id order by departure_s) gap from f) select route_id, percentile_cont(0.5) within group (order by gap) med from g where gap > 0 group by route_id`, [ids])
     const names = new Map<string, string[]>(); for (const r of stopsByTrip) (names.get(r.trip_id) ?? names.set(r.trip_id, []).get(r.trip_id)!).push(r.name)
     const out: any[] = routes.map(r => {
-      const stops = names.get(reps.find(x => x.route_id === r.route_id)?.trip_id) ?? []; const sp = span.find(x => x.route_id === r.route_id); const m = meta.find(x => x.route_id === r.route_id); const hw = head.find(x => x.route_id === r.route_id)
+      const stops = names.get(reps.find(x => x.route_id === r.route_id)?.trip_id) ?? []; const sp = span.find(x => x.route_id === r.route_id); const m = meta.find(x => x.route_id === r.route_id || x.route_id === (r.short_name ?? '').replace(/(UP|DOWN)$/, '')); const hw = head.find(x => x.route_id === r.route_id)
       const conf = confirmed.find(c => c.route_id === r.route_id); const lk = links.find(l => l.route_id === r.route_id)
       const depotId = conf?.depot_id ?? lk?.depot_id
       return { id: r.short_name ?? r.route_id, routeId: r.route_id, operator: /dimts|cluster/i.test(r.agency_name ?? '') ? 'DIMTS' : 'DTC', from: stops[0] ?? '', to: stops.length > 1 ? stops[stops.length - 1] : 'Route end not loaded',

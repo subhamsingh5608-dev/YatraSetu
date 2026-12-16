@@ -135,3 +135,15 @@ export async function loadRemote(timeoutMs = 2500): Promise<void> {
     try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null'); if (c?.body) apply(c.body, 'cache', c.base ?? base, c.at) } catch { /* no usable cache: keep sample */ }
   } finally { clearTimeout(t) }
 }
+
+/** Live buses for one route, from the API's server-side live-feed proxy. Resolves to null when not connected; never throws. */
+export interface Live { status: 'LIVE' | 'UNAVAILABLE'; count: number; feedAgeS: number | null; reason?: string }
+export async function liveFor(route: string): Promise<Live | null> {
+  const base = DATA.mode === 'api' ? DATA.apiBase : ''; if (!base) return null
+  try {
+    const c = new AbortController(); const t = setTimeout(() => c.abort(), 4000)
+    const r = await fetch(`${base}/realtime/vehicles?route=${encodeURIComponent(route)}`, { signal: c.signal }); clearTimeout(t)
+    if (!r.ok) return null; const j = await r.json()
+    return { status: j.status === 'LIVE' ? 'LIVE' : 'UNAVAILABLE', count: j.shown ?? 0, feedAgeS: j.feedAgeS ?? null, reason: j.reason }
+  } catch { return null }
+}

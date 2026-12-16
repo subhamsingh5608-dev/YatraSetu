@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Bell, Bus as BusIcon, Building2, Camera, ChevronRight, Compass, Info, Languages, Contrast, Image as ImageIcon, MapPin, Navigation, Phone, Route as RouteIcon, Search as SearchIcon, SlidersHorizontal, Sparkles, X, Signpost, ArrowLeft, Map as MapIcon, Flag, Clock, Accessibility } from 'lucide-react'
+import { Bell, Bus as BusIcon, Building2, Camera, ChevronRight, Compass, Info, Radio, Languages, Contrast, Image as ImageIcon, MapPin, Navigation, Phone, Route as RouteIcon, Search as SearchIcon, SlidersHorizontal, Sparkles, X, Signpost, ArrowLeft, Map as MapIcon, Flag, Clock, Accessibility } from 'lucide-react'
 import { useNav } from './nav'
 import { useStore, useT, tr, nm, nm2 } from './store'
-import { DATA, ALERTS, ALIGARH_SOURCES, CENTRAL, DEPOTS, ROUTES, STOPS, depotById, routeById, search, stopRoutes, stopImg, type Depot } from './data'
+import { DATA, ALERTS, ALIGARH_SOURCES, CENTRAL, DEPOTS, ROUTES, STOPS, depotById, routeById, search, stopRoutes, stopImg, liveFor, type Live, type Depot } from './data'
 import { AppBar, Board, Call, Chip, RouteRow, SaveBtn, Sheet, bg, linkLabel } from './ui'
 
 const Illustrative = () => <span className="tag g" style={{ minHeight: 24, fontSize: '0.6875rem' }}>{tr('Illustrative photo')}</span>
@@ -129,11 +129,16 @@ export function Bus({ id }: { id: string }) {
 export function RouteDetail({ id }: { id: string }) {
   const { push, pop } = useNav(); const r = routeById(id)!; const [dir, setDir] = useState(0); const d = depotById(r.depotId)
   const stops = dir ? [...r.stops].reverse() : r.stops
+  const [live, setLive] = useState<Live | null>(null)
+  useEffect(() => { let on = true; const go = () => liveFor(r.id).then(v => on && setLive(v)); go(); const t = setInterval(go, 20000); return () => { on = false; clearInterval(t) } }, [r.id])
   return <div className="screen"><div className="hero-img" style={{ ...bg(r.img), height: 250 }}>
     <div className="row" style={{ top: 16, left: 20, right: 20, justifyContent: 'space-between' }}><button className="iconbtn glass" aria-label={tr('Back')} onClick={pop}><ArrowLeft size={20} /></button><SaveBtn kind="route" id={r.id} glass /></div>
     <div style={{ left: 20, bottom: 18 }}><Board id={r.id} big w /></div><div style={{ right: 20, bottom: 18 }}><Illustrative /></div></div>
   <div className="pad stack">
     <div><h2>{dir ? `${r.to} → ${r.from}` : `${r.from} → ${r.to}`}</h2><div className="row" style={{ marginTop: 8, flexWrap: 'wrap' }}><Chip s={r.timesStatus} /><span className="tag">{r.operator}</span><span className="tag"><Clock size={13} />{r.first ? `${tr('First')} ${r.first}${r.last ? ` · ${tr('Last')} ${r.last}` : ''}` : tr('Timetable not loaded')}</span>{r.headway && <span className="tag">{r.headway}</span>}</div></div>
+    {live && (live.status === 'LIVE'
+      ? <div className="ribbon live" role="status"><Radio size={18} style={{ flex: 'none' }} /><span><b>{live.count === 0 ? tr('No buses on this route are reporting right now') : `${live.count} ${tr('buses reporting live now')}`}</b>{live.feedAgeS != null && ` · ${tr('updated')} ${live.feedAgeS}s ${tr('ago')}`}</span></div>
+      : <div className="ribbon" role="status"><Info size={18} style={{ flex: 'none' }} />{tr('Live positions are not available right now. Showing the timetable only.')}</div>)}
     {r.note && <div className="ribbon"><Info size={18} style={{ flex: 'none' }} />{r.note}</div>}
     <div className="row"><button className="pill sp" aria-pressed={dir === 0} onClick={() => setDir(0)}>{tr('Outbound')}</button><button className="pill sp" aria-pressed={dir === 1} onClick={() => setDir(1)}>{tr('Return')}</button></div>
     <div className="sec"><h2 className="h3">{tr('Stops')}</h2><Chip s={r.stopsStatus}>{r.stopsStatus === 'UNVERIFIED' ? tr('Order unverified') : tr('Unavailable')}</Chip></div>
