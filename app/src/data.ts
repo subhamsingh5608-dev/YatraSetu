@@ -147,3 +147,15 @@ export async function liveFor(route: string): Promise<Live | null> {
     return { status: j.status === 'LIVE' ? 'LIVE' : 'UNAVAILABLE', count: j.shown ?? 0, feedAgeS: j.feedAgeS ?? null, reason: j.reason }
   } catch { return null }
 }
+
+/** Intercity departures (UPSRTC, unofficial). null = API not connected or unreachable. */
+export interface OutDep { time: string; departS: number; nextDay: boolean; route: string; routeName: string; headsign: string | null; boardAt: string; arriveStop: string; arriveTime: string | null; arriveNextDay: boolean; durationMin: number | null; suspect: boolean }
+export interface OutResult { from: string; to: string; date: string; disclaimer: string; departures: OutDep[] }
+export async function outstationFor(from: string, to: string): Promise<OutResult | null> {
+  const base = DATA.mode === 'api' ? DATA.apiBase : ''; if (!base) return null
+  try {
+    const c = new AbortController(); const t = setTimeout(() => c.abort(), 6000)
+    const r = await fetch(`${base}/outstation/departures?from=${from}&to=${to}`, { signal: c.signal }); clearTimeout(t)
+    return r.ok ? await r.json() : null
+  } catch { return null }
+}

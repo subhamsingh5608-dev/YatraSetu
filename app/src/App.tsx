@@ -10,7 +10,7 @@ function render(e: Entry): ReactNode {
   switch (e.name) {
     case 'home': return <S.Home />; case 'explore': return <S.Explore />; case 'depots': return <S.Depots />; case 'saved': return <S.Saved />; case 'profile': return <S.Profile />
     case 'search': return <S.Search q0={p.q} />; case 'bus': return <S.Bus id={p.id} />; case 'route': return <S.RouteDetail id={p.id} />
-    case 'routemap': return <S.RouteMap id={p.id} />; case 'stop': return <S.StopDetail name={p.name} />; case 'depot': return <S.DepotDetail id={p.id} />; case 'about': return <S.About />
+    case 'aligarh': return <S.Aligarh />; case 'routemap': return <S.RouteMap id={p.id} />; case 'stop': return <S.StopDetail name={p.name} />; case 'depot': return <S.DepotDetail id={p.id} />; case 'about': return <S.About />
   }
   return null
 }

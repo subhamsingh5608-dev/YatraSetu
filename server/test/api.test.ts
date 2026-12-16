@@ -81,3 +81,21 @@ test('bootstrap: app-shaped data, honest statuses, outstation row, no source aut
   const al = b.routes.find((r: any) => r.id === 'Noida–Aligarh'); assert.equal(al.depotLink, 'confirmed'); assert.equal(al.timesStatus, 'UNVERIFIED'); assert.equal(al.stops.length, 5)
   assert.ok(b.routes.every((r: any) => r.timesStatus !== 'LIVE'))
 })
+
+test('two feeds coexist: importing UPSRTC with a prefix does not touch the other feed', async () => {
+  const before = (await pool.query('select count(*)::int n from trips')).rows[0].n
+  await pool.query("INSERT INTO sources(id,name) VALUES ('upsrtc-reclaim','fixture upsrtc') ON CONFLICT DO NOTHING")
+  await importGtfs(pool, path.join(__dirname, 'fixtures/upsrtc'), { sourceId: 'upsrtc-reclaim', idPrefix: 'up:' })
+  assert.equal((await pool.query('select count(*)::int n from trips')).rows[0].n, before + 5)
+  await importGtfs(pool, path.join(__dirname, 'fixtures/upsrtc'), { sourceId: 'upsrtc-reclaim', idPrefix: 'up:' })   // re-import replaces only its own rows
+  assert.equal((await pool.query('select count(*)::int n from trips')).rows[0].n, before + 5)
+})
+test('outstation departures: right direction only, duplicates merged, bypass stop ignored, after-midnight handled, always UNVERIFIED', async () => {
+  const r = (await api().get('/outstation/departures?from=noida&to=aligarh&date=2026-12-16').expect(200)).body
+  assert.equal(r.status, 'UNVERIFIED'); assert.match(r.disclaimer, /Unofficial/)
+  assert.deepEqual(r.departures.map((d: any) => [d.time, d.route, d.boardAt, d.arriveStop]), [['06:00', '1794', 'NOIDA SECTOR 62', 'ALIGARH SATELITE'], ['23:50', '1794', 'NOIDA SECTOR 62', 'ALIGARH SATELITE'], ['07:00', '3003', 'NOIDA BUS STATION', 'ALIGARH SATELITE']].sort((a, b) => a[0].localeCompare(b[0])))
+  const late = r.departures.find((d: any) => d.time === '23:50'); assert.equal(late.arriveTime, '02:50'); assert.equal(late.arriveNextDay, true); assert.equal(late.durationMin, 180)
+  const etah = r.departures.find((d: any) => d.route === '3003'); assert.equal(etah.durationMin, 540); assert.equal(etah.suspect, true)   // 9 h for this run: flagged, not hidden
+  assert.equal(r.earliest.time, '06:00')
+  await api().get('/outstation/departures?from=nowhere').expect(400)
+})

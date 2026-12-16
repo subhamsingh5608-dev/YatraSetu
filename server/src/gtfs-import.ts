@@ -7,7 +7,8 @@ import { parse as parseStream } from 'csv-parse'
 import type { Pool } from 'pg'
 
 type Row = Record<string, string>
-export interface ImportOptions { sourceId: string; bbox?: [number, number, number, number] /* minLat,minLon,maxLat,maxLon */ }
+export interface ImportOptions {
+  sourceId: string; /** prefix added to every id from this feed, e.g. 'up:' */ idPrefix?: string; bbox?: [number, number, number, number] /* minLat,minLon,maxLat,maxLon */ }
 export interface ImportReport { counts: Record<string, number>; issues: string[]; feedInfo: Row | null }
 
 /** Read a GTFS feed from a .zip or an extracted directory. */
@@ -36,36 +37,42 @@ async function bulk(pool: Pool, table: string, cols: string[], rows: unknown[][]
   }
 }
 
+const px = (P: string, v?: string | null) => (v ? P + v : null)
 export async function importGtfs(pool: Pool, feedPath: string, opt: ImportOptions): Promise<ImportReport> {
   const get = readFeed(feedPath); const issues: string[] = []; const counts: Record<string, number> = {}
   for (const f of ['agency', 'routes', 'stops', 'trips']) if (!get(f)) throw new Error(`GTFS file missing: ${f}.txt`)
+  const P = opt.idPrefix ?? ''   // namespaces ids so two feeds (e.g. Delhi and UPSRTC) can never collide
   const run = (await pool.query('INSERT INTO import_runs(source_id) VALUES ($1) RETURNING id', [opt.sourceId])).rows[0].id
   const feedInfo = get('feed_info')?.[0] ?? null
   try {
     await pool.query('BEGIN')
     // replace this source's data: provenance stays attached, nothing silently overwritten across sources
-    await pool.query('TRUNCATE stop_times, trips, calendar, calendar_dates')
+    const mine = 'SELECT t.trip_id FROM trips t JOIN routes r USING(route_id) WHERE r.source_id=$1'
+    await pool.query(`DELETE FROM stop_times WHERE trip_id IN (${mine})`, [opt.sourceId])
+    await pool.query(`DELETE FROM calendar_dates WHERE service_id IN (SELECT t.service_id FROM trips t JOIN routes r USING(route_id) WHERE r.source_id=$1)`, [opt.sourceId])
+    await pool.query(`DELETE FROM calendar WHERE service_id IN (SELECT t.service_id FROM trips t JOIN routes r USING(route_id) WHERE r.source_id=$1)`, [opt.sourceId])
+    await pool.query('DELETE FROM trips WHERE route_id IN (SELECT route_id FROM routes WHERE source_id=$1)', [opt.sourceId])
     await pool.query('DELETE FROM routes WHERE source_id=$1', [opt.sourceId]); await pool.query('DELETE FROM stops WHERE source_id=$1', [opt.sourceId]); await pool.query('DELETE FROM agencies WHERE source_id=$1', [opt.sourceId])
-    const ag = get('agency')!; await bulk(pool, 'agencies', ['agency_id', 'name', 'url', 'timezone', 'source_id'], ag.map(a => [a.agency_id || 'default', a.agency_name, a.agency_url ?? null, a.agency_timezone ?? null, opt.sourceId]), '(agency_id) DO UPDATE SET name=EXCLUDED.name'); counts.agencies = ag.length
-    const routes = get('routes')!; await bulk(pool, 'routes', ['route_id', 'agency_id', 'short_name', 'long_name', 'route_type', 'source_id'], routes.map(r => [r.route_id, r.agency_id || null, r.route_short_name || null, r.route_long_name || null, r.route_type ? +r.route_type : null, opt.sourceId])); counts.routes = routes.length
+    const ag = get('agency')!; await bulk(pool, 'agencies', ['agency_id', 'name', 'url', 'timezone', 'source_id'], ag.map(a => [P + (a.agency_id || 'default'), a.agency_name, a.agency_url ?? null, a.agency_timezone ?? null, opt.sourceId]), '(agency_id) DO UPDATE SET name=EXCLUDED.name'); counts.agencies = ag.length
+    const routes = get('routes')!; await bulk(pool, 'routes', ['route_id', 'agency_id', 'short_name', 'long_name', 'route_type', 'source_id'], routes.map(r => [P + r.route_id, px(P, r.agency_id), r.route_short_name || null, r.route_long_name || null, r.route_type ? +r.route_type : null, opt.sourceId])); counts.routes = routes.length
     const stopRows: unknown[][] = []; const keep = new Set<string>()
     for (const s of get('stops')!) {
       const lat = parseFloat(s.stop_lat), lon = parseFloat(s.stop_lon)
       if (!isFinite(lat) || !isFinite(lon) || (lat === 0 && lon === 0)) { issues.push(`stop ${s.stop_id}: missing or zero coordinates, skipped`); continue }
       if (opt.bbox && (lat < opt.bbox[0] || lon < opt.bbox[1] || lat > opt.bbox[2] || lon > opt.bbox[3])) continue
-      keep.add(s.stop_id); stopRows.push([s.stop_id, s.stop_code || null, s.stop_name, lat, lon, opt.sourceId])
+      keep.add(s.stop_id); stopRows.push([P + s.stop_id, s.stop_code || null, s.stop_name, lat, lon, opt.sourceId])
     }
     await bulk(pool, 'stops', ['stop_id', 'code', 'name', 'lat', 'lon', 'source_id'], stopRows); counts.stops = stopRows.length
     const cal = get('calendar') ?? []; await bulk(pool, 'calendar', ['service_id', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun', 'start_date', 'end_date'],
-      cal.map(c => [c.service_id, c.monday === '1', c.tuesday === '1', c.wednesday === '1', c.thursday === '1', c.friday === '1', c.saturday === '1', c.sunday === '1', date(c.start_date), date(c.end_date)])); counts.calendar = cal.length
-    const cd = get('calendar_dates') ?? []; await bulk(pool, 'calendar_dates', ['service_id', 'date', 'exception_type'], cd.map(c => [c.service_id, date(c.date), +c.exception_type])); counts.calendar_dates = cd.length
-    const trips = get('trips')!; await bulk(pool, 'trips', ['trip_id', 'route_id', 'service_id', 'headsign', 'direction_id', 'shape_id'], trips.map(t => [t.trip_id, t.route_id, t.service_id || null, t.trip_headsign || null, t.direction_id ? +t.direction_id : null, t.shape_id || null])); counts.trips = trips.length
+      cal.map(c => [P + c.service_id, c.monday === '1', c.tuesday === '1', c.wednesday === '1', c.thursday === '1', c.friday === '1', c.saturday === '1', c.sunday === '1', date(c.start_date), date(c.end_date)])); counts.calendar = cal.length
+    const cd = get('calendar_dates') ?? []; await bulk(pool, 'calendar_dates', ['service_id', 'date', 'exception_type'], cd.map(c => [P + c.service_id, date(c.date), +c.exception_type])); counts.calendar_dates = cd.length
+    const trips = get('trips')!; await bulk(pool, 'trips', ['trip_id', 'route_id', 'service_id', 'headsign', 'direction_id', 'shape_id'], trips.map(t => [P + t.trip_id, P + t.route_id, px(P, t.service_id), t.trip_headsign || null, t.direction_id ? +t.direction_id : null, t.shape_id || null])); counts.trips = trips.length
     let stRows: unknown[][] = []; let dropped = 0; counts.stop_times = 0; let any = false
     const flush = async () => { await bulk(pool, 'stop_times', ['trip_id', 'stop_sequence', 'stop_id', 'arrival_s', 'departure_s'], stRows); counts.stop_times += stRows.length; stRows = [] }
     for await (const x of streamRows(feedPath, 'stop_times')) {
       any = true
       if (!keep.has(x.stop_id)) { dropped++; continue }
-      stRows.push([x.trip_id, +x.stop_sequence, x.stop_id, secs(x.arrival_time), secs(x.departure_time)])
+      stRows.push([P + x.trip_id, +x.stop_sequence, P + x.stop_id, secs(x.arrival_time), secs(x.departure_time)])
       if (stRows.length >= 10000) await flush()
     }
     if (!any) throw new Error('GTFS file missing: stop_times.txt')

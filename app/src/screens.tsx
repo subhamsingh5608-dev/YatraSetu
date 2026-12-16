@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Bell, Bus as BusIcon, Building2, Camera, ChevronRight, Compass, Info, Radio, Languages, Contrast, Image as ImageIcon, MapPin, Navigation, Phone, Route as RouteIcon, Search as SearchIcon, SlidersHorizontal, Sparkles, X, Signpost, ArrowLeft, Map as MapIcon, Flag, Clock, Accessibility } from 'lucide-react'
 import { useNav } from './nav'
 import { useStore, useT, tr, nm, nm2 } from './store'
-import { DATA, ALERTS, ALIGARH_SOURCES, CENTRAL, DEPOTS, ROUTES, STOPS, depotById, routeById, search, stopRoutes, stopImg, liveFor, type Live, type Depot } from './data'
+import { DATA, ALERTS, ALIGARH_SOURCES, CENTRAL, DEPOTS, ROUTES, STOPS, depotById, routeById, search, stopRoutes, stopImg, liveFor, outstationFor, type OutResult, type OutDep, type Live, type Depot } from './data'
 import { AppBar, Board, Call, Chip, RouteRow, SaveBtn, Sheet, bg, linkLabel } from './ui'
 
 const Illustrative = () => <span className="tag g" style={{ minHeight: 24, fontSize: '0.6875rem' }}>{tr('Illustrative photo')}</span>
@@ -53,7 +53,7 @@ export function Home() {
       <button className="cat" onClick={() => goto('depots', [])}><span className="b" style={{ background: '#EEE8FB', color: '#6B43D6' }}><Building2 size={26} /></span>{tr('Depots')}</button></div>
     {DATA.mode === 'cache' && <div className="ribbon"><Info size={18} style={{ flex: 'none', marginTop: 2 }} /><span><b>{tr('Offline.')}</b> Showing the copy saved on {new Date(DATA.cachedAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}. Times may have changed.</span></div>}
     {ALERTS.length === 0 && <div className="ribbon"><Bell size={18} style={{ flex: 'none', marginTop: 2 }} /><span><b>{tr('No alerts feed yet.')}</b> {tr('A quiet screen does not mean a quiet network.')}</span></div>}
-    <button className="imgcard" style={{ ...bg('station-blue'), height: 190 }} onClick={() => push({ name: 'search', params: { q: 'Aligarh' } })}>
+    <button className="imgcard" style={{ ...bg('station-blue'), height: 190 }} onClick={() => push(DATA.mode === 'api' ? { name: 'aligarh' } : { name: 'search', params: { q: 'Aligarh' } })}>
       <div className="top"><span className="wpill"><Sparkles size={14} />{tr('Popular trip')}</span></div>
       <div className="bot"><h2 style={{ color: '#fff' }}>{tr('Earliest bus to Aligarh')}</h2><div style={{ opacity: .9 }}>{tr('From Noida · see every departure')}</div></div></button>
     <div className="sec"><h2 className="h3">{tr(locality ? 'Depots near you' : gps === 'granted' ? 'Nearest depots' : 'Depots')}</h2>
@@ -88,7 +88,7 @@ export function Search({ q0 }: { q0?: string }) {
         <div className="label">{tr('Popular')}</div><div className="pills">{['73', '753', '319', 'Aligarh', 'Kalkaji'].map(r => <button key={r} className="tag" onClick={() => setQ(r)}>{r}</button>)}</div></>}
       {q && <><div className="pills">{[['all', 'All'], ['route', 'Routes'], ['stop', 'Stops'], ['depot', 'Depots']].map(([k, l]) => <button key={k} className="pill" aria-pressed={tab === k} onClick={() => setTab(k)}>{tr(l)}</button>)}</div>
         {busy ? <><div className="skel" /><div className="skel" /></> : shown.length ? shown.map(h => h.kind === 'place' ?
-          <button key={h.title} className="imgcard" style={{ ...bg('station-blue'), height: 150 }} onClick={() => push({ name: 'depot', params: { id: h.id } })}><div className="top"><span className="wpill">{tr('Destination')}</span></div><div className="bot"><h2 className="h3" style={{ color: '#fff' }}>{tr(h.title)}</h2><div style={{ opacity: .9 }}>{tr(h.sub)}</div></div></button> :
+          <button key={h.title} className="imgcard" style={{ ...bg('station-blue'), height: 150 }} onClick={() => push(DATA.mode === 'api' && h.id === 'noida-upsrtc' ? { name: 'aligarh' } : { name: 'depot', params: { id: h.id } })}><div className="top"><span className="wpill">{tr('Destination')}</span></div><div className="bot"><h2 className="h3" style={{ color: '#fff' }}>{tr(h.title)}</h2><div style={{ opacity: .9 }}>{tr(h.sub)}</div></div></button> :
           <button key={h.kind + h.id} className="card" style={{ padding: 12 }} onClick={() => open(h)}><div className="row" style={{ gap: 12 }}><div className="thumb" style={{ ...bg(pic(h)), width: 60, height: 60 }} />
             <div style={{ flex: 1 }}><div className="row">{h.kind === 'route' ? <Board id={h.title} /> : <b>{h.title}</b>}<span className="tag" style={{ minHeight: 22, fontSize: '0.6875rem' }}>{tr(h.kind)}</span></div><div className="muted" style={{ marginTop: 4 }}>{h.sub}</div></div><ChevronRight size={18} color="var(--ink-2)" /></div></button>) :
           <div className="soft"><b>No matches for “{q}”</b><p className="muted">{tr('Check the spelling, or try a stop, a depot or a route number.')}</p><button className="btn sm" onClick={() => setQ('')}>{tr('Clear search')}</button></div>}</>}
@@ -126,6 +126,34 @@ export function Bus({ id }: { id: string }) {
 }
 
 /* 6 Route / 7 Map */
+const istNow = () => { const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date()); const g = (t: string) => +(p.find(x => x.type === t)?.value ?? 0); return (g('hour') % 24) * 3600 + g('minute') * 60 }
+export function Aligarh() {
+  const { push } = useNav(); useT(); const d = depotById('noida-upsrtc')
+  const [res, setRes] = useState<OutResult | null | undefined>(undefined); const [fromNow, setFromNow] = useState(true)
+  useEffect(() => { let on = true; outstationFor('noida', 'aligarh').then(r => on && setRes(r)); return () => { on = false } }, [])
+  const now = istNow()
+  const all = res?.departures ?? []
+  const list = (fromNow ? all.filter(x => x.departS >= now) : all)
+  const first = list.find(x => !x.suspect) ?? list[0]
+  const row = (x: OutDep, i: number) => <div key={i} className="card" style={{ padding: 14 }}><div className="row" style={{ gap: 12, alignItems: 'flex-start' }}>
+    <div style={{ minWidth: 64 }}><div style={{ fontWeight: 700, fontSize: '1.25rem' }}>{x.time}</div>{x.nextDay && <div className="muted" style={{ fontSize: '0.75rem' }}>{tr('after midnight')}</div>}</div>
+    <div className="sp"><div className="row" style={{ gap: 8, flexWrap: 'wrap' }}><Board id={x.route} />{x.suspect && <span className="chip UNVERIFIED">{tr('Check this time')}</span>}</div>
+      <div style={{ marginTop: 6, fontWeight: 600 }}>{x.boardAt.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase())} → {x.arriveStop.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase())}</div>
+      <div className="muted">{tr('Bus goes on to')} {(x.headsign ?? x.routeName).toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase())}{x.arriveTime && ` · ${tr('arrives about')} ${x.arriveTime}${x.arriveNextDay ? ' (+1)' : ''}`}{x.durationMin != null && !x.suspect && ` · ${Math.floor(x.durationMin / 60)}h ${x.durationMin % 60}m`}</div></div></div></div>
+  return <div className="screen"><AppBar title={tr('Noida → Aligarh')} /><div className="pad stack">
+    <div className="ribbon"><Info size={18} style={{ flex: 'none' }} /><span><b>{tr('Unofficial timetable.')}</b> {tr('Rebuilt by reclaim.city from UPSRTC route data. Confirm with the depot before you travel.')}</span></div>
+    {res === undefined && <><div className="skel" /><div className="skel" /></>}
+    {res === null && <div className="card" style={{ padding: 16 }}><b>{tr('Departures need the API.')}</b><div className="muted" style={{ marginTop: 6 }}>{tr('Connect the app to the server to see every Noida to Aligarh departure.')}</div></div>}
+    {res && first && <button className="imgcard" style={{ ...bg('station-blue'), height: 170 }} onClick={() => {}} aria-label={`${tr('Earliest bus')} ${first.time}`}><div className="top"><span className="wpill"><Sparkles size={14} />{fromNow ? tr('Next bus') : tr('Earliest bus')}</span></div>
+      <div className="bot"><h2 style={{ color: '#fff' }}>{first.time} · {tr('Bus')} {first.route}</h2><div style={{ opacity: .9 }}>{first.boardAt.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase())}{first.durationMin != null && !first.suspect ? ` · ${Math.floor(first.durationMin / 60)}h ${first.durationMin % 60}m` : ''}</div></div></button>}
+    {res && <><div className="row"><button className="pill sp" aria-pressed={fromNow} onClick={() => setFromNow(true)}>{tr('From now')}</button><button className="pill sp" aria-pressed={!fromNow} onClick={() => setFromNow(false)}>{tr('All day')}</button></div>
+      <div className="sec"><h2 className="h3">{list.length} {tr('departures')}</h2><Chip s="UNVERIFIED" /></div>
+      {list.length === 0 ? <div className="card" style={{ padding: 16 }}>{tr('No more departures listed for today.')}</div> : list.slice(0, 80).map(row)}
+      {list.length > 80 && <div className="muted">{tr('Showing the first 80. Switch to the depot helpline for the rest.')}</div>}</>}
+    {d && <button className="btn alt block" onClick={() => push({ name: 'depot', params: { id: d.id } })}><Building2 size={18} />{tr('Depot details and helpline')}</button>}
+  </div></div>
+}
+
 export function RouteDetail({ id }: { id: string }) {
   const { push, pop } = useNav(); const r = routeById(id)!; const [dir, setDir] = useState(0); const d = depotById(r.depotId)
   const stops = dir ? [...r.stops].reverse() : r.stops

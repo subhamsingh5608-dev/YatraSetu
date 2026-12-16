@@ -2,6 +2,7 @@
 export const SOURCES = [
   { id: 'otd-delhi-gtfs', name: 'Open Transit Data Delhi: static GTFS', url: 'https://otd.delhi.gov.in/data/static/', category: 'bus', access_method: 'GTFS zip', auth: 'public', licence: 'Check OTD terms before display/redistribution', verification: 'unverified', refresh: 'Re-check monthly' },
   { id: 'dtc-depot-pages', name: 'DTC depot locator and directory', url: 'https://dtc.delhi.gov.in/depot-locator', category: 'depot', access_method: 'web page / manual', auth: 'public', licence: 'Government web content; confirm reuse', verification: 'verified', refresh: 'Quarterly' },
+  { id: 'upsrtc-reclaim', name: 'UPSRTC intercity timetables (unofficial rebuild by reclaim.city from UPSRTC Margdarshi data)', url: 'https://github.com/reclaimchennai/India_GTFS/tree/main/uttar-pradesh/upsrtc', category: 'bus', access_method: 'GTFS zip', auth: 'public', licence: 'None stated by the source; credit reclaim.city and UPSRTC; confirm before public or commercial use', verification: 'unverified', refresh: 'Re-check monthly' },
   { id: 'upsrtc-third-party', name: 'UPSRTC contacts via third-party directory', url: 'https://upsrtc.up.gov.in/', category: 'depot', access_method: 'manual', auth: 'public', licence: 'Unknown', verification: 'unverified', refresh: 'Needs official confirmation' },
   { id: 'sample-fixture', name: 'Sample GTFS fixture (invented, for tests)', url: null, category: 'test', access_method: 'directory', auth: 'none', licence: 'n/a', verification: 'unverified', refresh: 'n/a' },
 ]

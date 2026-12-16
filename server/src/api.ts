@@ -6,9 +6,9 @@ export type Status = 'LIVE' | 'SCHEDULED' | 'UNVERIFIED' | 'UNAVAILABLE'
 export const hhmm = (s: number | null) => (s == null ? null : `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}`)
 const DOW = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 const num = (v: string | undefined, name: string) => { const n = Number(v); if (v === undefined || !isFinite(n)) throw new BadRequestException(`${name} must be a number`); return n }
-const isoDate = (v?: string) => { const d = v ?? new Date().toISOString().slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new BadRequestException('date must be YYYY-MM-DD'); return d }
+export const isoDate = (v?: string) => { const d = v ?? new Date().toISOString().slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new BadRequestException('date must be YYYY-MM-DD'); return d }
 /** SQL fragment: service_ids running on $N (date). */
-const ACTIVE = (p: string) => `(SELECT service_id FROM calendar c WHERE c.start_date <= ${p}::date AND c.end_date >= ${p}::date AND (CASE extract(dow FROM ${p}::date)::int WHEN 0 THEN sun WHEN 1 THEN mon WHEN 2 THEN tue WHEN 3 THEN wed WHEN 4 THEN thu WHEN 5 THEN fri ELSE sat END)
+export const ACTIVE = (p: string) => `(SELECT service_id FROM calendar c WHERE c.start_date <= ${p}::date AND c.end_date >= ${p}::date AND (CASE extract(dow FROM ${p}::date)::int WHEN 0 THEN sun WHEN 1 THEN mon WHEN 2 THEN tue WHEN 3 THEN wed WHEN 4 THEN thu WHEN 5 THEN fri ELSE sat END)
   UNION SELECT service_id FROM calendar_dates WHERE date=${p}::date AND exception_type=1
   EXCEPT SELECT service_id FROM calendar_dates WHERE date=${p}::date AND exception_type=2)`
 void DOW
@@ -110,13 +110,13 @@ export class BootstrapController {
     const run = await this.pg.one(`select ir.source_id, s.name, s.verification, ir.finished_at from import_runs ir join sources s on s.id=ir.source_id where ir.status='ok' order by ir.id desc limit 1`)
     const verified = run?.verification === 'verified'
     const depots = await this.pg.q(`select d.*, coalesce((select json_agg(json_build_object('label',label,'number',number,'status',status) order by id) from depot_phones p where p.depot_id=d.id),'[]') phones from depots d order by d.name`)
-    const meta = await this.pg.q('select * from route_meta'); const links = await this.pg.q(`select distinct d.id depot_id, st.stop_id, t.route_id from depots d join stops s on s.name ilike d.stop_name_match join stop_times st on st.stop_id=s.stop_id join trips t using(trip_id) where d.stop_name_match is not null`)
+    const meta = await this.pg.q('select * from route_meta'); const links = await this.pg.q(`select distinct d.id depot_id, st.stop_id, t.route_id from depots d join stops s on s.name ilike d.stop_name_match and s.source_id <> 'upsrtc-reclaim' join stop_times st on st.stop_id=s.stop_id join trips t using(trip_id) where d.stop_name_match is not null`)
     const confirmed = await this.pg.q('select * from depot_routes order by id')
     // Which routes to ship: first the ones the app talks about (curated meta, depot-linked, confirmed), then fill to 300. Real feeds have thousands of routes.
     const metaKeys = meta.map((m: any) => m.route_id as string)
     const must = await this.pg.q(`select r.route_id from routes r where r.route_id = any($1) or r.short_name = any($2) or regexp_replace(r.short_name,'(UP|DOWN)$','') = any($2)`, [[...metaKeys, ...links.map((l: any) => l.route_id), ...confirmed.map((c: any) => c.route_id).filter(Boolean)], metaKeys])
     const routes = await this.pg.q(`select r.route_id, r.short_name, a.name agency_name, a.agency_id from routes r left join agencies a using(agency_id)
-      order by (r.route_id = any($1)) desc, r.short_name limit 300`, [must.map((r: any) => r.route_id)])
+      where r.source_id <> 'upsrtc-reclaim' order by (r.route_id = any($1)) desc, r.short_name limit 300`, [must.map((r: any) => r.route_id)])
     const ids = routes.map((r: any) => r.route_id)
     const reps = await this.pg.q(`select distinct on (t.route_id) t.route_id, t.trip_id from trips t join stop_times st using(trip_id) where t.route_id = any($1) and coalesce(t.direction_id,0)=0 group by t.route_id, t.trip_id order by t.route_id, count(*) desc`, [ids])
     const stopsByTrip = await this.pg.q(`select st.trip_id, s.name, st.stop_sequence from stop_times st join stops s using(stop_id) where st.trip_id = any($1) order by st.trip_id, st.stop_sequence`, [reps.map(r => r.trip_id)])

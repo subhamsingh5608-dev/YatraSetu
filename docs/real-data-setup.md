@@ -11,6 +11,17 @@ PGDATABASE=yatrasetu npm run import -- /path/to/delhi_buses_static_gtfs_v1.zip o
 The import streams `stop_times`, so memory stays low; it takes a few minutes. It never marks the source "verified": that is a human decision.
 This feed covers Delhi city buses only. It has no UPSRTC / outstation (e.g. Noida to Aligarh); those stay UNVERIFIED rows from `seed-data.ts` until an official source confirms them.
 
+### UPSRTC intercity (Noida to Aligarh and more)
+Source: `uttar-pradesh/upsrtc/bus.zip` in <https://github.com/reclaimchennai/India_GTFS> (13.5 MB; 7,230 routes, 50,789 trips, daily service to 2027-12-31). It is an **unofficial** rebuild by reclaim.city of UPSRTC's Margdarshi route timetables, licence "none stated by the source". Credit reclaim.city and UPSRTC, keep the zip out of git, and confirm terms before any public or commercial launch.
+```bash
+PGDATABASE=yatrasetu npm run import -- /path/to/upsrtc/bus.zip upsrtc-reclaim --prefix=up:
+```
+The `--prefix` keeps its ids apart from the Delhi feed, and each import replaces only its own source's rows. Then:
+- `GET /outstation/departures?from=noida&to=aligarh&date=YYYY-MM-DD` returns every departure (earliest first), always `UNVERIFIED`. Runs whose duration is under 1 h or over 6 h are flagged `suspect: true` (shown as "Check this time" in the app), not hidden.
+- The app's Aligarh screen (Home card, or search "Aligarh") uses it when connected to the API; offline it falls back to the sourced-estimates table on the depot page.
+- The intercity feed is kept out of `/bootstrap`; it only serves `/outstation/*` and search.
+Known limits: the feed has no fares or bus types, no depot assignment, and its boarding point is mostly "Noida Sector 62" (buses that start at Anand Vihar), with fewer from Noida Bus Station.
+
 ## 2. Live vehicle positions (GTFS-RT)
 Approved access: "Delhi Buses: GTFS-RT feed" (VehiclePositions.pb). Put the key in `server/.env` as `OTD_API_KEY` (see `.env.example`); the file is git-ignored.
 - `GET /realtime/status`: LIVE or UNAVAILABLE, feed age, vehicle count.
