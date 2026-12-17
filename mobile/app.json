@@ -7,7 +7,8 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "in.yatrasetu.app"
     },
     "android": {
       "adaptiveIcon": {
@@ -23,6 +24,14 @@
       "favicon": "./assets/favicon.png",
       "bundler": "metro"
     },
-    "scheme": "yatrasetu"
+    "scheme": "yatrasetu",
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "YatraSetu uses your location only to find your nearest bus depot."
+        }
+      ]
+    ]
   }
 }

@@ -1,18 +1,19 @@
 import React, { useEffect, useState } from 'react'
 import { ActivityIndicator, BackHandler, Pressable, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
+import { BlurView } from 'expo-blur'
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useFonts, InstrumentSans_400Regular, InstrumentSans_500Medium, InstrumentSans_600SemiBold, InstrumentSans_700Bold } from '@expo-google-fonts/instrument-sans'
-import { Building2, Home as HomeIcon, Search as SearchIcon, User } from 'lucide-react-native'
+import { Building2, Compass, Heart, Home as HomeIcon, User } from 'lucide-react-native'
 import { configurePlatform, loadRemote } from '../../shared/core'
 import { Nav, useNav, type Entry, type Tab } from './nav'
 import { Store, useS } from './store'
-import { Aligarh, DepotDetail, Depots, Home, Profile, RouteDetail, Search } from './screens'
-import { C } from './theme'
-import { T } from './ui'
+import { About, Aligarh, BusScreen, DepotDetail, Depots, Explore, Home, Onboarding, Profile, RouteDetail, RouteMap, Saved, SearchScreen, StopDetail } from './screens'
+import { SheetHost, T } from './ui'
+import { C, SH2 } from './theme'
 
-// Android emulator reaches the computer's localhost at 10.0.2.2. Set EXPO_PUBLIC_API_URL for a phone on Wi-Fi, or 'off' for sample data only.
+// Android emulator reaches the computer's localhost at 10.0.2.2. Set EXPO_PUBLIC_API_URL for a phone on Wi-Fi, or 'off' for the bundled sample.
 configurePlatform({
   img: n => n,
   storage: { get: k => AsyncStorage.getItem(k), set: (k, v) => AsyncStorage.setItem(k, v) },
@@ -21,27 +22,35 @@ configurePlatform({
 
 function render(e: Entry) {
   switch (e.name) {
+    case 'search': return <SearchScreen q0={e.q} />
     case 'depot': return <DepotDetail id={e.id!} />
     case 'route': return <RouteDetail id={e.id!} />
+    case 'bus': return <BusScreen id={e.id!} />
+    case 'stop': return <StopDetail name={e.id!} />
+    case 'routemap': return <RouteMap id={e.id!} />
     case 'aligarh': return <Aligarh />
-    default: return <Home />
+    case 'about': return <About />
   }
 }
-const ROOT: Record<Tab, () => React.JSX.Element> = { home: Home, search: Search, depots: Depots, profile: Profile }
-const TABS: [Tab, typeof HomeIcon, string][] = [['home', HomeIcon, 'Home'], ['search', SearchIcon, 'Search'], ['depots', Building2, 'Depots'], ['profile', User, 'Profile']]
+const ROOT: Record<Tab, () => React.JSX.Element> = { home: Home, explore: Explore, depots: Depots, saved: Saved, profile: Profile }
+const TABS: [Tab, typeof HomeIcon, string][] = [['home', HomeIcon, 'Home'], ['explore', Compass, 'Explore'], ['depots', Building2, 'Depots'], ['saved', Heart, 'Saved'], ['profile', User, 'Profile']]
 
 function Shell() {
-  const { tab, setTab, stack, pop } = useNav(); const { tr } = useS(); const ins = useSafeAreaInsets()
+  const { tab, setTab, stack, pop } = useNav(); const { tr, toast, onboarded, ready } = useS(); const ins = useSafeAreaInsets()
   useEffect(() => { const h = BackHandler.addEventListener('hardwareBackPress', () => { if (stack.length) { pop(); return true } if (tab !== 'home') { setTab('home'); return true } return false }); return () => h.remove() }, [stack.length, tab])
+  if (!ready) return <View style={{ flex: 1, backgroundColor: C.bg }} />
+  if (!onboarded) return <Onboarding />
   const top = stack[stack.length - 1]; const Root = ROOT[tab]
-  return <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: ins.top }}>
+  return <View style={{ flex: 1, backgroundColor: C.bg }}>
     <View style={{ flex: 1 }}>{top ? render(top) : <Root />}</View>
-    <View accessibilityRole="tablist" style={{ position: 'absolute', left: 14, right: 14, bottom: ins.bottom + 10, flexDirection: 'row', justifyContent: 'space-around', backgroundColor: 'rgba(255,255,255,0.96)', borderRadius: 34, padding: 6, borderWidth: 1, borderColor: C.line, elevation: 8, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 18 }}>
-      {TABS.map(([k, I, l]) => { const on = tab === k; return <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={tr(l)} onPress={() => setTab(k)}
-        style={{ minWidth: 64, minHeight: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.ink : 'transparent' }}><I size={22} color={on ? '#fff' : C.ink2} /><T size={11} bold="semi" color={on ? '#fff' : C.ink2}>{tr(l)}</T></Pressable> })}
-    </View></View>
+    {toast && <View style={{ position: 'absolute', left: 20, right: 20, bottom: ins.bottom + 96, backgroundColor: C.ink, borderRadius: 18, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}><T color="#fff" style={{ flex: 1 }}>{toast.msg}</T>{toast.undo ? <Pressable accessibilityRole="button" onPress={toast.undo}><T w="bold" color="#8DB8FF">{tr('Undo')}</T></Pressable> : null}</View>}
+    <View accessibilityRole="tablist" style={[{ position: 'absolute', left: 20, right: 20, bottom: ins.bottom + 12, height: 64, borderRadius: 99, overflow: 'hidden', borderWidth: 1, borderColor: C.line }, SH2]}>
+      <BlurView intensity={40} tint="light" style={{ flex: 1, flexDirection: 'row', padding: 6, backgroundColor: 'rgba(255,255,255,0.88)' }}>
+        {TABS.map(([k, I, l]) => { const on = tab === k; return <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={tr(l)} onPress={() => setTab(k)}
+          style={{ flex: 1, borderRadius: 99, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: on ? C.ink : 'transparent' }}><I size={21} color={on ? '#fff' : C.ink2} /><T size={10.5} w="semi" color={on ? '#fff' : C.ink2}>{tr(l)}</T></Pressable> })}
+      </BlurView></View>
+    <SheetHost /></View>
 }
-
 export default function App() {
   const [fonts] = useFonts({ InstrumentSans_400Regular, InstrumentSans_500Medium, InstrumentSans_600SemiBold, InstrumentSans_700Bold }); const [ready, setReady] = useState(false)
   useEffect(() => { loadRemote().finally(() => setReady(true)) }, [])   // API, then saved copy, then bundled sample

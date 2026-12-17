@@ -2,7 +2,7 @@
 
 Same data layer, honesty rules and look as the web prototype. `../shared/` (data, API client, Hindi strings) is used by both apps.
 
-Screens: Home, Search, Depots, Depot detail (tap-to-call), Route (stops + live badge), Noida to Aligarh departures, Profile (language, text size, data in use). Not yet ported from the web app: Saved, Explore, stop detail, route map, report sheet, onboarding, high-contrast mode.
+Screens (ported one-to-one from the approved web design, contact sheet 4): onboarding, Home (category icons, depots carousel, pinned commute, popular stops), Search, Explore (routes / buses / stops + filter), Bus, Route (stops, live badge, return direction, map), Stop, Depots (search + zone filters), Depot detail (gallery, address, helplines, report sheet), Noida to Aligarh departures, Saved, Profile (language, text size), About. Not yet ported: high-contrast and reduce-motion switches.
 
 ## Run it
 ```bash
