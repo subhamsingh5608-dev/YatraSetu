@@ -1,24 +1,18 @@
-import React, { useEffect, useMemo, useState } from 'react'
-import { ImageBackground, Pressable, ScrollView, TextInput, View } from 'react-native'
+import { useEffect, useState } from 'react'
+import { ImageBackground, Pressable, TextInput, View } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as Location from 'expo-location'
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg'
-import { Building2, Bus, Camera, Clock, Compass, Flag, Image as ImageIcon, Info, Languages, MapPin, Map as MapIcon, Navigation, Route as RouteIcon, Search as SearchIcon, Signpost, SlidersHorizontal, Sparkles, X } from 'lucide-react-native'
-import { ALERTS, ALIGARH_SOURCES, CENTRAL, DATA, DEPOTS, ROUTES, STOPS, depotById, liveFor, outstationFor, routeById, search, stopImg, stopRoutes, type Depot, type Live, type OutDep, type OutResult } from '../../shared/core'
-import { AppBar, Board, Btn, CallBtn, Card, Chev, Chip, DepotCard, Hero, IconBtn, Illustrative, Info2, Label, Muted, Pill, Pills, Ribbon, RouteRow, SaveBtn, Search, Sec, SheetTitle, Soft, Tag, Thumb, T, H1, Row, WPill, ImgCard, linkLabel } from './ui'
+import { Building2, Bus, Camera, Clock, Compass, Flag, Image as ImageIcon, Info, Languages, MapPin, Map as MapIcon, Navigation, Sparkles, X } from 'lucide-react-native'
+import { DATA, depotById, liveFor, outstationFor, routeById, stopImg, stopRoutes, type Live, type OutDep, type OutResult } from '../../shared/core'
+import { AppBar, Board, Btn, Card, Chev, Chip, Hero, IconBtn, Illustrative, Label, Muted, Pill, Pills, Ribbon, RouteRow, SaveBtn, Sec, SheetTitle, Soft, Tag, Thumb, T, H1, Row, WPill, ImgCard, linkLabel } from './ui'
 import { imgSrc } from './images'
-import { useS, nm, nm2 } from './store'
+import { HeroPage, Page } from './parts'
+import { useS, nm } from './store'
 import { useNav } from './nav'
 import { C } from './theme'
 
-export function Page({ children, top = true }: { children: React.ReactNode; top?: boolean }) {
-  const ins = useSafeAreaInsets()
-  return <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: top ? ins.top + 16 : 8, paddingBottom: 130, gap: 16 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{children}</ScrollView>
-}
-/** Screens with a photo at the top: hero edge to edge, content below. */
-const HeroPage = ({ hero, children }: { hero: React.ReactNode; children: React.ReactNode }) => <ScrollView contentContainerStyle={{ paddingBottom: 130 }} showsVerticalScrollIndicator={false}>{hero}<View style={{ padding: 20, gap: 16 }}>{children}</View></ScrollView>
-const HScroll = ({ children, snap }: { children: React.ReactNode; snap?: number }) => <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={snap} decelerationRate="fast" style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 14, paddingBottom: 10 }}>{children}</ScrollView>
 const title = (s: string) => s.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase())
 
 /* 1 Onboarding */
@@ -35,94 +29,6 @@ export function Onboarding() {
       <Btn label={tr('Allow location')} onPress={ask} icon={<Navigation size={18} color="#fff" />} />
       <View style={{ height: 10 }} /><Btn alt label={tr('Skip for now')} onPress={() => { setGps('denied'); setOnboarded(true) }} />
       <Muted style={{ textAlign: 'center', marginTop: 10 }}>{tr('Location only finds your nearest depot. The app works without it.')}</Muted></View></ImageBackground>
-}
-
-/* 2 Home */
-const nearest = (lat: number, lng: number) => [...DEPOTS].sort((a, b) => (a.lat - lat) ** 2 + (a.lng - lng) ** 2 - ((b.lat - lat) ** 2 + (b.lng - lng) ** 2))
-export function Home() {
-  const { push, goto, openSheet } = useNav(); const { tr, lang, setLang, gps, setGps, locality, saved, setSeg } = useS()
-  const [order, setOrder] = useState<string[] | null>(null); const [state, setState] = useState<'idle' | 'probing' | 'timeout'>('idle')
-  const probe = async () => { setState('probing'); try { const p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }); setOrder(nearest(p.coords.latitude, p.coords.longitude).map(d => d.id)); setGps('granted'); setState('idle') } catch { setState('timeout') } }
-  useEffect(() => { if (gps === 'granted') probe() /* eslint-disable-next-line */ }, [])
-  const ids = locality ? [locality, ...DEPOTS.map(d => d.id).filter(i => i !== locality)] : order ?? DEPOTS.map(d => d.id)
-  const list = ids.map(i => depotById(i)).filter(Boolean) as Depot[]; const pinned = saved.filter(s => s.kind === 'route').slice(0, 2)
-  const cats = [['Buses', Bus, 'buses', C.blueSoft, C.blue], ['Routes', RouteIcon, 'routes', C.amberSoft, C.amber], ['Stops', Signpost, 'stops', C.greenSoft, C.live]] as const
-  const Cat = ({ l, I, bgc, c, onPress }: { l: string; I: typeof Bus; bgc: string; c: string; onPress: () => void }) => <Pressable accessibilityRole="button" accessibilityLabel={tr(l)} onPress={onPress} style={{ alignItems: 'center', gap: 8 }}><View style={{ width: 60, height: 60, borderRadius: 22, backgroundColor: bgc, alignItems: 'center', justifyContent: 'center' }}><I size={26} color={c} /></View><T size={13} w="semi">{tr(l)}</T></Pressable>
-  return <Page>
-    <Row><View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' }}><Bus size={20} color="#fff" /></View><T w="bold" size={18}>YatraSetu</T><View style={{ flex: 1 }} />
-      <Tag onPress={() => setLang(lang === 'en' ? 'hi' : 'en')} icon={<Languages size={14} color={C.ink} />}>{lang === 'en' ? 'EN' : 'हिं'}</Tag></Row>
-    <View><H1>{tr('Good morning, Commuter')}</H1><Muted size={15} style={{ marginTop: 6 }}>{tr('Plan your transit across Delhi NCR')}</Muted></View>
-    <Search placeholder={tr('Search bus number, route, stop or depot')} onPress={() => push({ name: 'search' })}><SearchIcon size={20} color={C.ink2} /><T color={C.ink2} lines={1} style={{ flex: 1 }}>{tr('Search bus number, route, stop or depot')}</T></Search>
-    <Row style={{ justifyContent: 'space-around' }}>{cats.map(([l, I, s, bgc, c]) => <Cat key={l} l={l} I={I} bgc={bgc} c={c} onPress={() => { setSeg(s); goto('explore') }} />)}<Cat l="Depots" I={Building2} bgc={C.purpleSoft} c={C.purple} onPress={() => goto('depots')} /></Row>
-    {DATA.mode === 'cache' && <Ribbon><T size={13.5} color={C.amberInk}><T w="bold" size={13.5} color={C.amberInk}>{tr('Offline.')} </T>{`Showing the copy saved on ${new Date(DATA.cachedAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}. Times may have changed.`}</T></Ribbon>}
-    {ALERTS.length === 0 && <Ribbon><T size={13.5} color={C.amberInk}><T w="bold" size={13.5} color={C.amberInk}>{tr('No alerts feed yet.')} </T>{tr('A quiet screen does not mean a quiet network.')}</T></Ribbon>}
-    <ImgCard img="station-blue" height={190} label={tr('Earliest bus to Aligarh')} onPress={() => push(DATA.mode === 'api' ? { name: 'aligarh' } : { name: 'search', q: 'Aligarh' })} top={<WPill icon={<Sparkles size={14} color={C.ink} />}>{tr('Popular trip')}</WPill>}>
-      <T w="bold" size={21} color="#fff" h>{tr('Earliest bus to Aligarh')}</T><T color="rgba(255,255,255,0.9)">{tr('From Noida · see every departure')}</T></ImgCard>
-    <Sec right={<Tag onPress={() => openSheet(<Locality />)} icon={<MapPin size={14} color={C.ink} />}>{tr('Pick locality')}</Tag>}>{tr(locality ? 'Depots near you' : gps === 'granted' ? 'Nearest depots' : 'Depots')}</Sec>
-    {state === 'timeout' && <Soft><T color={C.ink2}>{tr('Location timed out.')} <T w="bold" color={C.blue} onPress={probe}>{tr('Retry GPS')}</T> {tr('or pick a locality.')}</T></Soft>}
-    {state === 'probing' ? <Soft><T color={C.ink2}>…</T></Soft> : <HScroll snap={304}>{list.map(d => <DepotCard key={d.id} d={d} w={290} />)}</HScroll>}
-    <Sec>{tr('Pinned commute')}</Sec>
-    {pinned.length ? pinned.map(p => { const r = routeById(p.id); return r && <RouteRow key={r.id} r={r} /> }) : <Pressable accessibilityRole="button" onPress={() => { setSeg('routes'); goto('explore') }}><Soft><T w="bold">{tr('No saved lines yet')}</T><Muted>{tr('Tap the heart on any route to pin it here.')}</Muted></Soft></Pressable>}
-    <Sec>{tr('Popular stops')}</Sec>
-    <HScroll snap={174}>{STOPS.slice(0, 5).map(s => <ImgCard key={s.id} img={s.img} width={160} height={190} label={s.name} onPress={() => push({ name: 'stop', id: s.name })}><T w="bold" size={15} color="#fff">{s.name}</T><T size={12} color="rgba(255,255,255,0.9)">{`${stopRoutes(s.name).length} ${tr('routes')}`}</T></ImgCard>)}</HScroll>
-  </Page>
-}
-function Locality() {
-  const { closeSheet } = useNav(); const { tr, lang, setLocality } = useS()
-  return <View style={{ gap: 12 }}><SheetTitle>{tr('Where are you?')}</SheetTitle>
-    {DEPOTS.map(d => <Card key={d.id} style={{ padding: 10 }} onPress={() => { setLocality(d.id); closeSheet() }}><Row style={{ gap: 12 }}><Thumb img={d.img} size={56} /><View style={{ flex: 1 }}><T w="bold">{`${tr('Near')} ${nm(d, lang)}`}</T><Muted>{`${tr(d.zone)} · ${d.operator}`}</Muted></View></Row></Card>)}
-    <Btn alt label={tr('Clear')} onPress={() => { setLocality(null); closeSheet() }} /></View>
-}
-
-/* 3 Search */
-export function SearchScreen({ q0 }: { q0?: string }) {
-  const { push, pop } = useNav(); const { tr, recents, addRecent } = useS(); const ins = useSafeAreaInsets()
-  const [q, setQ] = useState(q0 ?? ''); const [tab, setTab] = useState('all'); const hits = useMemo(() => search(q), [q]); const shown = hits.filter(h => tab === 'all' || h.kind === tab)
-  const open = (h: typeof hits[number]) => { addRecent(q); push(h.kind === 'route' ? { name: 'route', id: h.id } : h.kind === 'stop' ? { name: 'stop', id: h.id } : { name: 'depot', id: h.id }) }
-  const pic = (h: typeof hits[number]) => h.kind === 'route' ? routeById(h.id)!.img : h.kind === 'stop' ? stopImg(h.id) : depotById(h.id)!.img
-  return <View style={{ flex: 1 }}>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingTop: ins.top + 10, paddingBottom: 10 }}><IconBtn label={tr('Back')} onPress={pop} icon={<X size={20} color={C.ink} />} />
-      <Search placeholder={tr('Search bus number, route, stop or depot')}><SearchIcon size={20} color={C.ink2} /><TextInput autoFocus value={q} onChangeText={setQ} placeholder={tr('Search bus number, route, stop or depot')} placeholderTextColor={C.ink2} accessibilityLabel={tr('Search')} autoCorrect={false} style={{ flex: 1, fontSize: 15, color: C.ink, minHeight: 48 }} />
-        {q ? <Pressable accessibilityRole="button" accessibilityLabel={tr('Clear')} onPress={() => setQ('')}><X size={18} color={C.ink2} /></Pressable> : null}</Search></View>
-    <Page top={false}>
-      {!q && <><Label>{tr('Recent')}</Label>{recents.length ? <Row style={{ flexWrap: 'wrap' }}>{recents.map(r => <Tag key={r} onPress={() => setQ(r)}>{r}</Tag>)}</Row> : <Muted>{tr('Nothing yet')}</Muted>}
-        <Label>{tr('Popular')}</Label><Row style={{ flexWrap: 'wrap' }}>{['73', '753', '319', 'Aligarh', 'Kalkaji'].map(r => <Tag key={r} onPress={() => setQ(r)}>{r}</Tag>)}</Row></>}
-      {q ? <><Pills>{[['all', 'All'], ['route', 'Routes'], ['stop', 'Stops'], ['depot', 'Depots']].map(([k, l]) => <Pill key={k} label={tr(l)} on={tab === k} onPress={() => setTab(k)} />)}</Pills>
-        {shown.length ? shown.map(h => h.kind === 'place'
-          ? <ImgCard key={h.title} img="station-blue" height={150} label={h.title} onPress={() => push(DATA.mode === 'api' && h.id === 'noida-upsrtc' ? { name: 'aligarh' } : { name: 'depot', id: h.id })} top={<WPill>{tr('Destination')}</WPill>}><T w="bold" size={17} color="#fff">{tr(h.title)}</T><T color="rgba(255,255,255,0.9)">{tr(h.sub)}</T></ImgCard>
-          : <Card key={h.kind + h.id} style={{ padding: 12 }} label={`${h.title}, ${h.sub}`} onPress={() => open(h)}><Row style={{ gap: 12 }}><Thumb img={pic(h)} size={60} />
-              <View style={{ flex: 1 }}><Row>{h.kind === 'route' ? <Board id={h.title} /> : <T w="bold">{h.title}</T>}<Tag small>{tr(h.kind)}</Tag></Row><Muted style={{ marginTop: 4 }}>{h.sub}</Muted></View><Chev /></Row></Card>)
-          : <Soft><T w="bold">{`No matches for “${q}”`}</T><Muted>{tr('Check the spelling, or try a stop, a depot or a route number.')}</Muted><View style={{ height: 10 }} /><Btn small label={tr('Clear search')} onPress={() => setQ('')} /></Soft>}</> : null}
-    </Page></View>
-}
-
-/* 4 Explore */
-export function Explore() {
-  const { push, openSheet } = useNav(); const { tr, seg, setSeg } = useS(); const [ops, setOps] = useState<string[]>([]); const list = ROUTES.filter(r => !ops.length || ops.includes(r.operator))
-  return <Page>
-    <Row><H1>{tr('Explore')}</H1><View style={{ flex: 1 }} /><IconBtn label={tr('Filter')} onPress={() => openSheet(<Filter ops={ops} set={setOps} />)} icon={<SlidersHorizontal size={20} color={C.ink} />} /></Row>
-    <Pills>{(['routes', 'buses', 'stops'] as const).map(s => <Pill key={s} label={tr(s[0].toUpperCase() + s.slice(1))} on={seg === s} onPress={() => setSeg(s)} />)}</Pills>
-    {ops.length > 0 && <Muted>{`Filtering: ${ops.join(', ')}`}</Muted>}
-    {seg === 'routes' && list.slice(0, 60).map(r => <RouteRow key={r.id} r={r} />)}
-    {seg === 'buses' && list.slice(0, 60).map(r => <ImgCard key={r.id} img={r.img} height={170} label={`${r.id}, ${r.from} to ${r.to}`} onPress={() => push({ name: 'bus', id: r.id })} top={<><WPill>{r.operator}</WPill><Chip s="UNAVAILABLE">{tr('Plate')}</Chip></>}><Board id={r.id} w /><T w="semi" color="#fff" style={{ marginTop: 6 }}>{`${r.from} → ${r.to}`}</T></ImgCard>)}
-    {seg === 'stops' && STOPS.slice(0, 60).map(s => <ImgCard key={s.id} img={s.img} height={150} label={s.name} onPress={() => push({ name: 'stop', id: s.name })} top={<WPill icon={<Signpost size={14} color={C.ink} />}>{`${stopRoutes(s.name).length} ${tr('routes')}`}</WPill>}><T w="bold" size={17} color="#fff">{s.name}</T>{s.hi ? <T color="rgba(255,255,255,0.9)">{s.hi}</T> : null}</ImgCard>)}
-  </Page>
-}
-function Filter({ ops, set }: { ops: string[]; set: (o: string[]) => void }) {
-  const { closeSheet } = useNav(); const { tr } = useS()
-  return <View style={{ gap: 14 }}><SheetTitle>{tr('Filter by operator')}</SheetTitle><Row style={{ flexWrap: 'wrap' }}>{['DTC', 'UPSRTC', 'DIMTS'].map(o => <Pill key={o} label={o} on={ops.includes(o)} onPress={() => set(ops.includes(o) ? ops.filter(x => x !== o) : [...ops, o])} />)}</Row>
-    <Muted>{tr('Bus-type filters (AC, low-floor, electric) arrive once the fleet feed is connected.')}</Muted><Btn label={tr('Show results')} onPress={closeSheet} /></View>
-}
-
-/* 5 Bus */
-export function BusScreen({ id }: { id: string }) {
-  const { push } = useNav(); const { tr } = useS(); const r = routeById(id)!; const d = depotById(r.depotId)
-  const Row2 = ({ k, v }: { k: string; v: React.ReactNode }) => <Row style={{ justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line }}><T w="semi" size={14}>{k}</T>{v}</Row>
-  return <HeroPage hero={<Hero img={r.img} height={230} right={<View />} bottomLeft={<Board id={r.id} big w />} bottomRight={<Illustrative />} />}>
-    <Card><Row2 k={tr('Plate number')} v={<Chip s="UNAVAILABLE">{tr('Needs vehicle feed')}</Chip>} /><Row2 k={tr('Live position')} v={<Chip s="UNAVAILABLE" />} /><Row2 k={tr('Timetable')} v={<Chip s={r.timesStatus} />} /></Card>
-    <Card onPress={() => push({ name: 'route', id: r.id })}><Row style={{ gap: 12 }}><View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><RouteIcon size={20} color={C.ink} /></View><View style={{ flex: 1 }}><Label>{tr('Route')}</Label><T w="bold">{`${r.from} → ${r.to}`}</T></View><Chev /></Row></Card>
-    {d && <Card onPress={() => push({ name: 'depot', id: d.id })}><Row style={{ gap: 12 }}><View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Building2 size={20} color={C.ink} /></View><View style={{ flex: 1 }}><Label>{tr('Home depot')}</Label><T w="bold">{d.name}</T><Muted>{linkLabel(r, tr)}</Muted></View><Chev /></Row></Card>}
-  </HeroPage>
 }
 
 /* 6 Route / 7 Map */
@@ -166,41 +72,7 @@ export function StopDetail({ name }: { name: string }) {
   </HeroPage>
 }
 
-/* 9 Depots / 10 Depot */
-export function Depots() {
-  const { tr, lang } = useS(); const [zone, setZone] = useState('All'); const [q, setQ] = useState('')
-  const list = DEPOTS.filter(d => (zone === 'All' || d.zone === zone) && (d.name + ' ' + d.hi).toLowerCase().includes(q.toLowerCase())); void lang
-  return <Page><H1>{tr('Depots')}</H1>
-    <Search placeholder={tr('Search depots')}><SearchIcon size={20} color={C.ink2} /><TextInput value={q} onChangeText={setQ} placeholder={tr('Search depots')} placeholderTextColor={C.ink2} accessibilityLabel={tr('Search depots')} style={{ flex: 1, fontSize: 15, color: C.ink, minHeight: 48 }} /></Search>
-    <Pills>{['All', 'South', 'West', 'East'].map(z => <Pill key={z} label={tr(z)} on={zone === z} onPress={() => setZone(z)} />)}</Pills>
-    {list.map(d => <DepotCard key={d.id} d={d} />)}{!list.length && <Soft><T>{tr('No depots match.')}</T></Soft>}
-    <Muted>{tr('Showing 4 depots so far. More are added as each depot’s details are confirmed.')}</Muted></Page>
-}
-export function DepotDetail({ id }: { id: string }) {
-  const { push, openSheet } = useNav(); const { tr, lang } = useS(); const d = depotById(id)!; const rs = ROUTES.filter(r => r.depotId === d.id)
-  return <HeroPage hero={<Hero img={d.img} right={<SaveBtn kind="depot" id={d.id} />} bottomLeft={<Illustrative />} bottomRight={<WPill>{d.operator}</WPill>} />}>
-    <View><H1 size={27}>{nm(d, lang)}</H1><Muted size={15} style={{ marginTop: 4 }}>{nm2(d, lang)}</Muted>
-      <Row style={{ marginTop: 10, flexWrap: 'wrap' }}><Tag>{`${tr(d.zone)} ${tr('zone')}`}</Tag><Tag icon={<Bus size={13} color={C.ink} />}>{`${rs.length} ${tr(rs.length === 1 ? 'route' : 'routes')}`}</Tag></Row></View>
-    <HScroll>{d.gallery.map(g => <Thumb key={g} img={g} size={120} r={20} />)}</HScroll>
-    <Info2 icon={<MapPin size={19} color={C.ink} />} label={tr('Address')}><T>{d.address}</T><Muted>{`${d.lat.toFixed(4)}, ${d.lng.toFixed(4)}`}</Muted></Info2>
-    <Soft style={{ gap: 16 }}><Row><Navigation size={0} /><T w="bold">{tr('Depot helpline')}</T></Row>
-      {d.phones.map(p => <View key={p.number} style={{ gap: 8 }}><Row style={{ justifyContent: 'space-between' }}><Muted>{tr(p.label)}</Muted><Chip s={p.status} /></Row><CallBtn n={p.number} label={`${p.status === 'UNVERIFIED' ? tr('Unconfirmed · ') : ''}${p.number}`} /></View>)}
-      {d.note ? <Ribbon>{d.note}</Ribbon> : null}
-      {d.operator === 'DTC' && <Muted>{`Can’t reach the depot? ${CENTRAL.name}: ${CENTRAL.number} · Complaints (toll-free): ${CENTRAL.complaint}`}</Muted>}
-      {d.operator === 'DTC' && <CallBtn alt n={CENTRAL.number} label="Call DTC helpline" />}</Soft>
-    {d.id === 'noida-upsrtc' && <Btn label={tr('Noida → Aligarh')} onPress={() => push({ name: 'aligarh' })} icon={<Sparkles size={18} color="#fff" />} />}
-    <Sec right={<Chip s="UNVERIFIED">{d.id === 'noida-upsrtc' ? 'Sample' : 'Serves depot stop'}</Chip>}>{tr('Buses at this depot')}</Sec>
-    <Muted>{d.id === 'noida-upsrtc' ? 'Outstation services from this depot. Booking sites disagree on timings, so we show them side by side.' : 'These routes call at this depot’s stop. DTC has not published which routes each depot runs, so a confirmed list is pending.'}</Muted>
-    {rs.length ? rs.map(r => <RouteRow key={r.id} r={r} />) : <Soft><Muted>{tr('No routes loaded yet.')}</Muted></Soft>}
-    {d.id === 'noida-upsrtc' && <Card><T w="bold" size={17}>{tr('Buses to Aligarh: what sources say')}</T>
-      <View style={{ marginTop: 8 }}>{[{ src: tr('Source'), first: tr('First'), last: tr('Last'), buses: tr('Buses') }, ...ALIGARH_SOURCES].map((s, i) => <Row key={s.src} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.line }}>{[s.src, s.first, s.last, s.buses].map((c, j) => <T key={j} size={13} w={i === 0 ? 'bold' : 'regular'} style={{ flex: j === 0 ? 1.2 : 1 }}>{c}</T>)}</Row>)}</View>
-      <Muted style={{ marginTop: 8 }}>{tr('Snapshots of public listings, Aug–Nov 2026. Call the depot before you travel.')}</Muted></Card>}
-    <Btn alt label={tr('Add photo or report a problem')} onPress={() => openSheet(<Report what={`Depot: ${d.name}`} />)} icon={<Camera size={18} color={C.ink} />} />
-    <Btn alt label={tr('How we label data')} onPress={() => push({ name: 'about' })} icon={<Info size={18} color={C.ink} />} />
-  </HeroPage>
-}
-
-function Report({ what }: { what: string }) {
+export function Report({ what }: { what: string }) {
   const { closeSheet } = useNav(); const { tr, showToast } = useS(); const [txt, setTxt] = useState(''); const [kind, setKind] = useState('Photo'); const [sent, setSent] = useState(false)
   if (sent) return <View style={{ gap: 12 }}><SheetTitle>{tr('Submission received')}</SheetTitle><T><T w="bold">{what}</T>{`\n${tr('Thanks. Your submission is now')} `}<T w="bold">{tr('pending review')}</T>{`. ${tr('Nothing is published until a moderator approves it.')}`}</T><Soft><Muted>{tr('Received → Pending review → Approved / Rejected')}</Muted></Soft><Btn label={tr('Done')} onPress={closeSheet} /></View>
   return <View style={{ gap: 14 }}><SheetTitle>{what}</SheetTitle><Row>{[['Photo', Camera], ['Wrong info', Flag], ['Missing stop', MapPin]].map(([k]) => <Pill key={k as string} label={tr(k as string)} on={kind === k} onPress={() => setKind(k as string)} />)}</Row>

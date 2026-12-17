@@ -62,12 +62,12 @@ export class RoutesController {
 export class StopsController {
   constructor(@Inject(PgService) private pg: PgService) {}
   @Get() list(@Query('q') q?: string) { return this.pg.q(`select stop_id, name, lat, lon from stops where $1::text is null or name ilike '%'||$1||'%' or word_similarity($1,name)>0.4 order by name limit 50`, [q ?? null]) }
-  @Get('nearby') async nearby(@Query('lat') lat: string, @Query('lon') lon: string, @Query('radius') radius = '500') {
-    const la = num(lat, 'lat'), lo = num(lon, 'lon'), rad = Math.min(Math.max(num(radius, 'radius'), 50), 5000)
+  @Get('nearby') async nearby(@Query('lat') lat: string, @Query('lon') lon: string, @Query('radius') radius = '500', @Query('limit') limit = '30') {
+    const la = num(lat, 'lat'), lo = num(lon, 'lon'), rad = Math.min(Math.max(num(radius, 'radius'), 50), 30000)
     if (Math.abs(la) > 90 || Math.abs(lo) > 180) throw new BadRequestException('lat/lon out of range')
     const dLat = rad / 111320, dLon = rad / (111320 * Math.cos(la * Math.PI / 180))
     return this.pg.q(`select * from (select stop_id, name, lat, lon, 2*6371000*asin(sqrt(sin(radians(lat-$1)/2)^2 + cos(radians($1))*cos(radians(lat))*sin(radians(lon-$2)/2)^2)) as meters
-      from stops where lat between $1-$4 and $1+$4 and lon between $2-$5 and $2+$5) x where meters <= $3 order by meters limit 30`, [la, lo, rad, dLat, dLon])
+      from stops where lat between $1-$4 and $1+$4 and lon between $2-$5 and $2+$5) x where meters <= $3 order by meters limit $6`, [la, lo, rad, dLat, dLon, Math.min(Math.max(Math.floor(Number(limit)) || 30, 1), 100)])
   }
   @Get(':id') async one(@Param('id') id: string, @Query('date') date?: string, @Query('after') after = '00:00') {
     const d = isoDate(date); const s = await this.pg.one('select stop_id, name, lat, lon from stops where stop_id=$1', [id]); if (!s) throw new NotFoundException('stop not found')
@@ -134,7 +134,7 @@ export class BootstrapController {
         depotId, depotLink: conf ? 'confirmed' : lk ? 'serves-stop' : 'unknown', note: m?.note ?? undefined }
     })
     for (const c of confirmed.filter(c => !c.route_id)) out.push({ id: c.label, operator: c.operator ?? 'UPSRTC', from: c.from_name, to: c.to_name, first: c.first_bus, last: c.last_bus, timesStatus: c.timing_status, stops: c.stops ?? [], stopsStatus: 'UNVERIFIED', depotId: c.depot_id, depotLink: 'confirmed', note: c.note ?? undefined })
-    const stops = await this.pg.q('select distinct on (name) stop_id id, name from stops order by name limit 500')
+    const stops = await this.pg.q('select distinct on (name) stop_id id, name, lat, lon from stops order by name limit 500')
     return { source: run ? { id: run.source_id, name: run.name, verified, importedAt: run.finished_at } : null,
       depots: depots.map(d => ({ id: d.id, name: d.name, hi: d.name_hi, operator: d.operator, zone: d.zone, address: d.address, lat: d.lat, lng: d.lon, note: d.note ?? undefined, phones: d.phones })), routes: out, stops, central: CENTRAL }
   }

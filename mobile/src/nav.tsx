@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState } from 'react'
 export type Tab = 'home' | 'explore' | 'depots' | 'saved' | 'profile'
-export interface Entry { name: 'search' | 'depot' | 'route' | 'bus' | 'stop' | 'routemap' | 'aligarh' | 'about'; id?: string; q?: string }
+export interface Entry { name: 'search' | 'depot' | 'route' | 'bus' | 'stop' | 'routemap' | 'aligarh' | 'about' | 'nearby' | 'routes'; id?: string; q?: string }
 interface N { tab: Tab; setTab(t: Tab): void; stack: Entry[]; push(e: Entry): void; pop(): void; goto(t: Tab): void; sheet: React.ReactNode | null; openSheet(n: React.ReactNode): void; closeSheet(): void }
 const Ctx = createContext<N>(null as unknown as N); export const useNav = () => useContext(Ctx)
 export function Nav({ children }: { children: React.ReactNode }) {

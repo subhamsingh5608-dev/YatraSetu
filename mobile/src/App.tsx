@@ -9,7 +9,8 @@ import { Building2, Compass, Heart, Home as HomeIcon, User } from 'lucide-react-
 import { configurePlatform, loadRemote } from '../../shared/core'
 import { Nav, useNav, type Entry, type Tab } from './nav'
 import { Store, useS } from './store'
-import { About, Aligarh, BusScreen, DepotDetail, Depots, Explore, Home, Onboarding, Profile, RouteDetail, RouteMap, Saved, SearchScreen, StopDetail } from './screens'
+import { About, Aligarh, Onboarding, Profile, RouteDetail, RouteMap, Saved, StopDetail } from './screens'
+import { BusScreen, DepotDetail, Depots, Explore, Home, NearbyStops, RoutesList, SearchScreen } from './screens2'
 import { SheetHost, T } from './ui'
 import { C, SH2 } from './theme'
 
@@ -30,6 +31,8 @@ function render(e: Entry) {
     case 'routemap': return <RouteMap id={e.id!} />
     case 'aligarh': return <Aligarh />
     case 'about': return <About />
+    case 'nearby': return <NearbyStops />
+    case 'routes': return <RoutesList id={e.id ?? 'all'} />
   }
 }
 const ROOT: Record<Tab, () => React.JSX.Element> = { home: Home, explore: Explore, depots: Depots, saved: Saved, profile: Profile }

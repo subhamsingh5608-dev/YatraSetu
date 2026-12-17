@@ -8,12 +8,12 @@ import { C, F, SH1 } from './theme'
 import { useS, nm, nm2, type SavedItem } from './store'
 import { useNav } from './nav'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { ROUTES, type Depot, type Route, type Status } from '../../shared/core'
+import { ROUTES, fmtKm, type Depot, type Route, type Status } from '../../shared/core'
 
 type W = 'regular' | 'medium' | 'semi' | 'bold'
-export const T = ({ children, style, w = 'regular', size = 15, color = C.ink, lines, h, onPress }: { children?: React.ReactNode; style?: object; w?: W; size?: number; color?: string; lines?: number; h?: boolean; onPress?: () => void }) => {
+export const T = ({ children, style, w = 'regular', size = 15, color = C.ink, lines, h, onPress, onTextLayout }: { children?: React.ReactNode; style?: object; w?: W; size?: number; color?: string; lines?: number; h?: boolean; onPress?: () => void; onTextLayout?: (lines: number) => void }) => {
   const { fs } = useS()
-  return <Text numberOfLines={lines} onPress={onPress} accessibilityRole={onPress ? 'button' : undefined} style={[{ fontFamily: F[w], fontSize: fs(size), color, lineHeight: fs(size) * (h ? 1.14 : 1.38), letterSpacing: h ? -size * 0.025 : 0 }, style]}>{children}</Text>
+  return <Text numberOfLines={lines} onPress={onPress} onTextLayout={onTextLayout ? e => onTextLayout(e.nativeEvent.lines.length) : undefined} accessibilityRole={onPress ? 'button' : undefined} style={[{ fontFamily: F[w], fontSize: fs(size), color, lineHeight: fs(size) * (h ? 1.14 : 1.38), letterSpacing: h ? -size * 0.025 : 0 }, style]}>{children}</Text>
 }
 export const H1 = ({ children, size = 30 }: { children: React.ReactNode; size?: number }) => <T w="bold" size={size} h>{children}</T>
 export const Muted = ({ children, size = 13.5, style }: { children?: React.ReactNode; size?: number; style?: object }) => <T size={size} color={C.ink2} style={style}>{children}</T>
@@ -62,17 +62,17 @@ const Shade = () => <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.
 /** Big rounded photo card: tag row on top, content at the bottom (optionally on a frosted glass panel). */
 export function ImgCard({ img, height = 190, width, top, children, onPress, label, glass }: { img: string; height?: number; width?: number; top?: React.ReactNode; children?: React.ReactNode; onPress?: () => void; label: string; glass?: boolean }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [{ width: width ?? '100%', height, borderRadius: 30, transform: [{ scale: pressed ? 0.985 : 1 }] }, SH1]}>
-    <ImageBackground source={imgSrc(img)} style={{ flex: 1, justifyContent: 'space-between' }} imageStyle={{ borderRadius: 30 }}>
+    <ImageBackground source={imgSrc(img)} style={{ flex: 1, justifyContent: 'space-between', borderRadius: 30, overflow: 'hidden' }} imageStyle={{ borderRadius: 30 }}>
       <View style={[StyleSheet.absoluteFill, { borderRadius: 30, overflow: 'hidden' }]}><Shade /></View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', padding: 14 }}>{top}</View>
       {glass ? <View style={{ margin: 12, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}><BlurView intensity={28} tint="dark" style={{ padding: 14, backgroundColor: 'rgba(40,40,46,0.38)' }}>{children}</BlurView></View> : <View style={{ padding: 16 }}>{children}</View>}
     </ImageBackground></Pressable>
 }
-export function DepotCard({ d, w }: { d: Depot; w?: number }) {
+export function DepotCard({ d, w, km }: { d: Depot; w?: number; km?: number }) {
   const { push } = useNav(); const { tr, lang } = useS(); const n = ROUTES.filter(r => r.depotId === d.id).length
   return <ImgCard img={d.img} height={330} width={w} label={`${nm(d, lang)}, ${d.zone}`} glass onPress={() => push({ name: 'depot', id: d.id })} top={<><Tag glass>{tr(d.zone)}</Tag><WPill>{d.operator}</WPill></>}>
     <T w="bold" size={21} color="#fff" h>{nm(d, lang)}</T><T size={13.5} color="rgba(255,255,255,0.9)" style={{ marginTop: 4, marginBottom: 10 }}>{nm2(d, lang)}</T>
-    <Row style={{ flexWrap: 'wrap' }}><Tag glass icon={<Phone size={13} color="#fff" />}>{d.phones[0].number}</Tag><Tag glass icon={<Bus size={13} color="#fff" />}>{`${n} ${tr(n === 1 ? 'route' : 'routes')}`}</Tag></Row></ImgCard>
+    <Row style={{ flexWrap: 'wrap' }}><Tag glass icon={<Phone size={13} color="#fff" />}>{d.phones[0].number}</Tag><Tag glass icon={<Bus size={13} color="#fff" />}>{`${n} ${tr(n === 1 ? 'route' : 'routes')}`}</Tag>{km != null && <Tag glass>{fmtKm(km)}</Tag>}</Row></ImgCard>
 }
 export function Hero({ img, height = 300, left, right, bottomLeft, bottomRight }: { img: string; height?: number; left?: React.ReactNode; right?: React.ReactNode; bottomLeft?: React.ReactNode; bottomRight?: React.ReactNode }) {
   const { pop } = useNav(); const { tr } = useS(); const ins = useSafeAreaInsets()

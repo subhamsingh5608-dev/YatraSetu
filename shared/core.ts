@@ -64,14 +64,16 @@ export const ALIGARH_SOURCES = [
   { src: 'Goibibo', first: '00:01', last: '—', fare: '—', buses: '474' },
   { src: 'Paytm', first: '00:55', last: '23:41', fare: '—', buses: '284' },
 ]
-export const STOPS: { id: string; name: string; hi?: string; img: string }[] = [
-  { id: 'naraina-depot', img: 'depot-shed', name: 'Naraina Depot', hi: 'नारायणा डिपो' },
-  { id: 'kalkaji-depot', img: 'depot-mixed', name: 'Kalkaji Depot', hi: 'कालकाजी डिपो' },
-  { id: 'anand-vihar', name: 'Anand Vihar ISBT', img: 'terminal', hi: 'आनंद विहार आईएसबीटी' },
-  { id: 'kashmere-gate', name: 'Kashmere Gate ISBT', img: 'crowd-board', hi: 'कश्मीरी गेट आईएसबीटी' },
-  { id: 'dhaula-kuan', img: 'stop-yellow', name: 'Dhaula Kuan' },
-  { id: 'noida-bus-station', name: 'Noida Bus Station', img: 'queue', hi: 'नोएडा बस स्टेशन' },
-  { id: 'noida-43', img: 'stop-blue', name: 'Noida Sector 43' },
+export interface StopRef { id: string; name: string; hi?: string; img: string; lat?: number; lng?: number }
+// Sample stop coordinates are approximate (used only for the offline demo); the API supplies surveyed ones.
+export const STOPS: StopRef[] = [
+  { id: 'naraina-depot', lat: 28.6492, lng: 77.1513, img: 'depot-shed', name: 'Naraina Depot', hi: 'नारायणा डिपो' },
+  { id: 'kalkaji-depot', lat: 28.5388, lng: 77.2679, img: 'depot-mixed', name: 'Kalkaji Depot', hi: 'कालकाजी डिपो' },
+  { id: 'anand-vihar', lat: 28.6469, lng: 77.3158, name: 'Anand Vihar ISBT', img: 'terminal', hi: 'आनंद विहार आईएसबीटी' },
+  { id: 'kashmere-gate', lat: 28.6675, lng: 77.2282, name: 'Kashmere Gate ISBT', img: 'crowd-board', hi: 'कश्मीरी गेट आईएसबीटी' },
+  { id: 'dhaula-kuan', lat: 28.5912, lng: 77.1618, img: 'stop-yellow', name: 'Dhaula Kuan' },
+  { id: 'noida-bus-station', lat: 28.5707, lng: 77.326, name: 'Noida Bus Station', img: 'queue', hi: 'नोएडा बस स्टेशन' },
+  { id: 'noida-43', lat: 28.57, lng: 77.36, img: 'stop-blue', name: 'Noida Sector 43' },
 ]
 export const stopImg = (n: string) => STOPS.find(x => x.name === n)?.img ?? 'stop-shelter'
 /** Each app (web, mobile) plugs in how it stores things, finds images and picks the API address. */
@@ -99,7 +101,7 @@ export function search(q: string): Hit[] {
     const w = t.split(/\s+/).map(x => lev(x, s)); const best = Math.min(...w, lev(t, s)); return best <= Math.max(1, Math.floor(s.length / 3)) ? 3 + best : 99 }
   const out: Hit[] = []
   ROUTES.forEach(r => { const sc = Math.min(score(r.id), score(r.from + ' ' + r.to), ...r.stops.map(score)); if (sc < 99) out.push({ kind: 'route', id: r.id, title: r.id, sub: `${r.from} → ${r.to}`, score: sc }) })
-  STOPS.forEach(x => { const sc = score(x.name); if (sc < 99) out.push({ kind: 'stop', id: x.name, title: x.name, sub: `${stopRoutes(x.name).length} routes pass`, score: sc }) })
+  STOPS.forEach(x => { const sc = score(x.name); if (sc < 99) out.push({ kind: 'stop', id: x.name, title: x.name, sub: `${stopRoutes(x.name).length} ${stopRoutes(x.name).length === 1 ? 'route passes' : 'routes pass'}`, score: sc }) })
   DEPOTS.forEach(d => { const sc = Math.min(score(d.name), score(d.zone), score(d.operator)); if (sc < 99) out.push({ kind: 'depot', id: d.id, title: d.name, sub: `${d.operator} · ${d.zone}`, score: sc }) })
   if (score('aligarh') < 3 || score('agra') < 3 || score('mathura') < 3) { const city = ['Aligarh','Mathura','Agra'].find(c => score(c) < 3)!
     if (city === 'Aligarh') out.push({ kind: 'place', id: 'noida-upsrtc', title: 'Buses to Aligarh', sub: 'From Noida Bus Depot (UPSRTC)', score: 0 }) }
@@ -120,7 +122,7 @@ function apply(b: any, mode: 'api' | 'cache', base: string, cachedAt = '') {
   const depots: Depot[] = b.depots.map((d: any) => ({ ...d, img: DEPOT_ART[d.id]?.img ?? 'depot-shed', gallery: DEPOT_ART[d.id]?.gallery ?? ['depot-lawn', 'depot-teal', 'crowd'] }))
   const routes: Route[] = b.routes.map((r: any) => ({ ...r, img: ROUTE_ART[r.id] ?? DEPOT_ART[r.depotId]?.img ?? 'stop-shelter' }))
   const count = (n: string) => routes.filter(r => r.stops.some(s => s.toLowerCase() === n.toLowerCase())).length
-  const stops = (b.stops as { id: string; name: string }[]).map(s => ({ id: s.id, name: s.name, hi: STOP_ART[s.name]?.hi, img: STOP_ART[s.name]?.img ?? 'stop-shelter' })).sort((a, c) => count(c.name) - count(a.name) || a.name.localeCompare(c.name))
+  const stops = (b.stops as { id: string; name: string; lat?: number; lon?: number }[]).map(s => ({ id: s.id, name: s.name, lat: s.lat ?? undefined, lng: s.lon ?? undefined, hi: STOP_ART[s.name]?.hi, img: STOP_ART[s.name]?.img ?? 'stop-shelter' })).sort((a, c) => count(c.name) - count(a.name) || a.name.localeCompare(c.name))
   DEPOTS.splice(0, DEPOTS.length, ...depots); ROUTES.splice(0, ROUTES.length, ...routes); STOPS.splice(0, STOPS.length, ...stops)
   Object.assign(DATA, { mode, sourceName: b.source?.name ?? 'API', verified: !!b.source?.verified, apiBase: base, cachedAt })
 }
@@ -159,4 +161,29 @@ export async function outstationFor(from: string, to: string): Promise<OutResult
     const r = await fetch(`${base}/outstation/departures?from=${from}&to=${to}`, { signal: c.signal }); clearTimeout(t)
     return r.ok ? await r.json() : null
   } catch { return null }
+}
+
+/* ---------- Location helpers ---------- */
+export interface Place { name: string; lat: number; lng: number; gps?: boolean }
+export const DEFAULT_PLACE: Place = { name: 'Delhi NCR', lat: 28.6139, lng: 77.2090 }
+export const AREAS: Place[] = [DEFAULT_PLACE, { name: 'Noida', lat: 28.5708, lng: 77.3260 }, { name: 'South Delhi', lat: 28.5388, lng: 77.2679 }, { name: 'West Delhi', lat: 28.6492, lng: 77.1513 }, { name: 'Ghaziabad', lat: 28.6692, lng: 77.4538 }, { name: 'Gurugram', lat: 28.4595, lng: 77.0266 }]
+export const distKm = (aLat: number, aLng: number, bLat: number, bLng: number) => { const r = (x: number) => x * Math.PI / 180; const h = Math.sin(r(bLat - aLat) / 2) ** 2 + Math.cos(r(aLat)) * Math.cos(r(bLat)) * Math.sin(r(bLng - aLng) / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)) }
+export const fmtKm = (k: number) => (k < 1 ? `${Math.round(k * 1000 / 10) * 10} m` : `${k.toFixed(1)} km`)
+export const depotsNear = (p: Place) => DEPOTS.map(d => ({ d, km: distKm(p.lat, p.lng, d.lat, d.lng) })).sort((a, b) => a.km - b.km)
+export interface NearStop { name: string; km: number; routes: number }
+/** Stops within maxKm, nearest first. Uses the API when connected (all surveyed stops), else the bundled sample coordinates. */
+export async function nearbyStops(p: Place, maxKm = 30): Promise<NearStop[]> {
+  const count = (n: string) => stopRoutes(n).length
+  if (DATA.mode === 'api') {
+    try { const c = new AbortController(); const t = setTimeout(() => c.abort(), 4000)
+      const r = await fetch(`${DATA.apiBase}/stops/nearby?lat=${p.lat}&lon=${p.lng}&radius=${Math.round(maxKm * 1000)}&limit=60`, { signal: c.signal }); clearTimeout(t)
+      if (r.ok) { const rows: { name: string; meters: number }[] = await r.json(); const seen = new Set<string>()
+        return rows.filter(x => !seen.has(x.name) && !!seen.add(x.name)).map(x => ({ name: x.name, km: x.meters / 1000, routes: count(x.name) })) } } catch { /* fall through to the sample */ }
+  }
+  return STOPS.filter(s => s.lat != null && s.lng != null).map(s => ({ name: s.name, km: distKm(p.lat, p.lng, s.lat!, s.lng!), routes: count(s.name) })).filter(x => x.km <= maxKm).sort((a, b) => a.km - b.km)
+}
+/** Curated and depot-linked routes first, then the longest. */
+export const popularRoutes = (n = 10): Route[] => {
+  const rank = (r: Route) => (r.depotLink === 'confirmed' ? 0 : r.depotLink === 'serves-stop' ? 1 : 2)
+  return ROUTES.map((r, i) => ({ r, i })).filter(x => x.r.from && x.r.stops.length > 1).sort((a, b) => rank(a.r) - rank(b.r) || b.r.stops.length - a.r.stops.length || a.i - b.i).slice(0, n).map(x => x.r)
 }
