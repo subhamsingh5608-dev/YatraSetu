@@ -51,3 +51,15 @@ ALTER TABLE depot_routes ADD COLUMN IF NOT EXISTS to_name text;
 ALTER TABLE depot_routes ADD COLUMN IF NOT EXISTS stops text[];
 ALTER TABLE depot_routes ADD COLUMN IF NOT EXISTS operator text;
 ALTER TABLE depot_routes ADD COLUMN IF NOT EXISTS note text;
+
+-- Accounts, community media and reports (YatraSetu v1.1)
+CREATE TABLE IF NOT EXISTS users (
+  id serial PRIMARY KEY, email text UNIQUE, phone text UNIQUE, name text NOT NULL, pw_hash text,
+  method text NOT NULL CHECK (method IN ('email','phone','google')), created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS media (
+  id serial PRIMARY KEY, entity text NOT NULL, kind text NOT NULL CHECK (kind IN ('photo','video')), caption text, file text NOT NULL, mime text NOT NULL, size_bytes int NOT NULL,
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')), reason text,
+  user_id int NOT NULL REFERENCES users(id), created_at timestamptz NOT NULL DEFAULT now(), reviewed_at timestamptz);
+CREATE INDEX IF NOT EXISTS media_entity ON media (entity, status);
+CREATE TABLE IF NOT EXISTS media_reports (
+  id serial PRIMARY KEY, media_id int NOT NULL REFERENCES media(id) ON DELETE CASCADE, user_id int REFERENCES users(id), reason text NOT NULL, details text, created_at timestamptz NOT NULL DEFAULT now());

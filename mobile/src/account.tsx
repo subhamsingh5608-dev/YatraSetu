@@ -9,6 +9,7 @@ import { Report } from './screens'
 import { useNav } from './nav'
 import { useS, type User } from './store'
 import { useMedia } from './media'
+import { call, apiBase } from './api'
 import { C } from './theme'
 
 export const initials = (u: User | null) => u ? (u.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2) || 'U').toUpperCase() : ''
@@ -38,13 +39,25 @@ export function AuthModal() {
   const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [phone, setPhone] = useState(''); const [otp, setOtp] = useState(''); const [err, setErr] = useState(''); const [note, setNote] = useState('')
   const close = () => { closeAuth(); setMode('choose'); setErr(''); setNote(''); setPw(''); setOtp('') }
   const done = (u: Omit<User, 'since'>) => { signIn({ ...u, since: new Date().toISOString() }); setMode('choose'); setPw(''); setOtp(''); setErr('') }
+  const [busy, setBusy] = useState(false)
+  const live = () => !!apiBase()
+  const fromServer = (r: { token: string; user: { name: string; email: string | null; phone: string | null; method: User['method']; since: string } }) => done({ method: r.user.method, name: r.user.name, email: r.user.email ?? undefined, phone: r.user.phone ?? undefined, token: r.token })
+  const run = async (f: () => Promise<void>) => { setBusy(true); setErr(''); try { await f() } catch (e: any) { setErr(e?.status === 0 ? tr('Could not reach the server. Check your connection and try again.') : e?.status === 501 ? tr('Mobile sign-in is not available yet. Please use email.') : String(e?.message ?? 'Something went wrong')) } finally { setBusy(false) } }
   const submitEmail = () => {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) return setErr(tr('Enter a valid email address.'))
-    if (pw.length < 6) return setErr(tr('Password must be at least 6 characters.'))
-    done({ method: 'email', email: email.trim().toLowerCase(), name: (create && name.trim()) || email.split('@')[0] })
+    if (pw.length < 8) return setErr(tr('Password must be at least 8 characters.'))
+    if (!live()) return done({ method: 'email', email: email.trim().toLowerCase(), name: (create && name.trim()) || email.split('@')[0] })   // offline demo only
+    run(async () => fromServer(await call(create ? '/auth/register' : '/auth/login', { json: { email: email.trim(), password: pw, name: name.trim() || undefined } })))
   }
-  const sendOtp = () => { if (!/^[6-9]\d{9}$/.test(phone)) return setErr(tr('Enter a valid 10-digit mobile number.')); setErr(''); setMode('otp') }
-  const verify = () => { if (otp !== '123456') return setErr(tr('That code is not right. Use the demo code shown above.')); done({ method: 'phone', phone, name: 'Commuter' }) }
+  const sendOtp = () => {
+    if (!/^[6-9]\d{9}$/.test(phone)) return setErr(tr('Enter a valid 10-digit mobile number.'))
+    if (!live()) { setErr(''); return setMode('otp') }
+    run(async () => { await call('/auth/phone/start', { json: { phone } }); setMode('otp') })
+  }
+  const verify = () => {
+    if (!live()) { if (otp !== '123456') return setErr(tr('That code is not right. Use the demo code shown above.')); return done({ method: 'phone', phone, name: 'Commuter' }) }
+    run(async () => fromServer(await call('/auth/phone/verify', { json: { phone, code: otp } })))
+  }
   return <Modal visible={!!authReq} transparent animationType="slide" onRequestClose={close}>
     <View style={{ flex: 1, justifyContent: 'flex-end' }}><Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(14,14,16,0.5)' }]} onPress={close} accessibilityLabel="Close" />
       <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, paddingBottom: 36, gap: 12 }}>
@@ -60,21 +73,21 @@ export function AuthModal() {
         {mode === 'email' && <>
           {create && <Field label={tr('Name')} value={name} onChangeText={setName} placeholder="Your name" autoCapitalize="words" />}
           <Field label={tr('Email')} value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoComplete="email" />
-          <Field label={tr('Password')} value={pw} onChangeText={setPw} placeholder="At least 6 characters" secureTextEntry autoComplete="password" />
+          <Field label={tr('Password')} value={pw} onChangeText={setPw} placeholder="At least 8 characters" secureTextEntry autoComplete="password" />
           {err ? <T color={C.rose} size={13.5}>{err}</T> : null}
-          <Btn label={tr(create ? 'Create account' : 'Sign in')} onPress={submitEmail} />
+          <Btn disabled={busy} label={busy ? tr('Please wait…') : tr(create ? 'Create account' : 'Sign in')} onPress={submitEmail} />
           <T w="semi" color={C.blue} style={{ textAlign: 'center' }} onPress={() => { setCreate(!create); setErr('') }}>{tr(create ? 'I already have an account' : 'New here? Create an account')}</T>
           <T color={C.ink2} size={13} style={{ textAlign: 'center' }} onPress={() => setMode('choose')}>{tr('Back')}</T></>}
         {mode === 'phone' && <>
           <Field label={tr('Mobile number (+91)')} value={phone} onChangeText={t => setPhone(t.replace(/\D/g, '').slice(0, 10))} placeholder="10-digit number" keyboardType="number-pad" maxLength={10} />
           {err ? <T color={C.rose} size={13.5}>{err}</T> : null}
-          <Btn label={tr('Send code')} onPress={sendOtp} /><T color={C.ink2} size={13} style={{ textAlign: 'center' }} onPress={() => setMode('choose')}>{tr('Back')}</T></>}
+          <Btn disabled={busy} label={tr('Send code')} onPress={sendOtp} /><T color={C.ink2} size={13} style={{ textAlign: 'center' }} onPress={() => setMode('choose')}>{tr('Back')}</T></>}
         {mode === 'otp' && <>
-          <Soft><T w="semi">{tr('Demo code')}: 123456</T><Muted>{tr('No SMS is sent in this prototype.')}</Muted></Soft>
+          <Soft><T w="semi">{tr('Enter the code sent to')} +91 {phone}</T>{!live() && <Muted>{tr('Offline demo: use code 123456. No SMS is sent.')}</Muted>}</Soft>
           <Field label={tr('Enter the 6-digit code')} value={otp} onChangeText={t => setOtp(t.replace(/\D/g, '').slice(0, 6))} placeholder="123456" keyboardType="number-pad" maxLength={6} />
           {err ? <T color={C.rose} size={13.5}>{err}</T> : null}
-          <Btn label={tr('Verify and sign in')} onPress={verify} /><T color={C.ink2} size={13} style={{ textAlign: 'center' }} onPress={() => setMode('phone')}>{tr('Change number')}</T></>}
-        {mode !== 'choose' && <Muted size={12} style={{ textAlign: 'center' }}>{tr('Prototype sign-in: accounts are not verified by a server yet.')}</Muted>}
+          <Btn disabled={busy} label={tr('Verify and sign in')} onPress={verify} /><T color={C.ink2} size={13} style={{ textAlign: 'center' }} onPress={() => setMode('phone')}>{tr('Change number')}</T></>}
+        {mode !== 'choose' && !live() && <Muted size={12} style={{ textAlign: 'center' }}>{tr('Offline demo: this account is only stored on this phone.')}</Muted>}
       </View></View></Modal>
 }
 

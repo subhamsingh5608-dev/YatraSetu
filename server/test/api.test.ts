@@ -99,3 +99,46 @@ test('outstation departures: right direction only, duplicates merged, bypass sto
   assert.equal(r.earliest.time, '06:00')
   await api().get('/outstation/departures?from=nowhere').expect(400)
 })
+
+/* ---------- accounts + media ---------- */
+import os from 'node:os'
+const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 1)])
+test('auth: register, login, me, bad password, duplicate', async () => {
+  process.env.AUTH_JWT_SECRET = 'x'.repeat(40); const { resetRateLimit } = await import('../src/accounts'); resetRateLimit()
+  assert.equal((await api().post('/auth/register').send({ email: 'nope', password: 'longenough' })).status, 400)
+  assert.equal((await api().post('/auth/register').send({ email: 'a@b.in', password: 'short' })).status, 400)
+  const r = await api().post('/auth/register').send({ email: 'Asha@Example.com', password: 'correct horse', name: 'Asha K' }); assert.equal(r.status, 201); assert.ok(r.body.token); assert.equal(r.body.user.email, 'asha@example.com')
+  assert.equal(JSON.stringify(r.body).includes('pw_hash'), false)
+  const row = await pool.query("select pw_hash from users where email='asha@example.com'"); assert.ok(row.rows[0].pw_hash.startsWith('s1$')); assert.ok(!row.rows[0].pw_hash.includes('correct horse'))
+  assert.equal((await api().post('/auth/register').send({ email: 'asha@example.com', password: 'correct horse' })).status, 400)
+  assert.equal((await api().post('/auth/login').send({ email: 'asha@example.com', password: 'wrong wrong' })).status, 401)
+  const l = await api().post('/auth/login').send({ email: 'asha@example.com', password: 'correct horse' }); assert.equal(l.status, 200)
+  assert.equal((await api().get('/auth/me').set('Authorization', `Bearer ${l.body.token}`)).body.user.name, 'Asha K')
+  assert.equal((await api().get('/auth/me').set('Authorization', `Bearer ${l.body.token}x`)).status, 401); assert.equal((await api().get('/auth/me')).status, 401)
+})
+test('phone sign-in is off unless OTP_DEMO=1', async () => {
+  delete process.env.OTP_DEMO; assert.equal((await api().post('/auth/phone/start').send({ phone: '9876543210' })).status, 501)
+  process.env.OTP_DEMO = '1'; assert.equal((await api().post('/auth/phone/start').send({ phone: '9876543210' })).status, 200)
+  assert.equal((await api().post('/auth/phone/verify').send({ phone: '9876543210', code: '000000' })).status, 401)
+  assert.equal((await api().post('/auth/phone/verify').send({ phone: '9876543210', code: '123456' })).status, 200); delete process.env.OTP_DEMO
+})
+test('media: upload, privacy until approved, moderation, report', async () => {
+  process.env.UPLOAD_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ys-up-')); process.env.ADMIN_TOKEN = 'admin-token-123456'
+  const { resetRateLimit } = await import('../src/accounts'); resetRateLimit()
+  const tok = (await api().post('/auth/login').send({ email: 'asha@example.com', password: 'correct horse' })).body.token, A = `Bearer ${tok}`
+  assert.equal((await api().post('/media').field('entity', 'depot:noida').attach('file', JPEG, 'a.jpg')).status, 401)
+  assert.equal((await api().post('/media').set('Authorization', A).field('entity', 'depot:noida').attach('file', Buffer.from('<?php echo 1;'), 'evil.jpg')).status, 400)
+  assert.equal((await api().post('/media').set('Authorization', A).field('entity', 'bogus').attach('file', JPEG, 'a.jpg')).status, 400)
+  const up = await api().post('/media').set('Authorization', A).field('entity', 'depot:noida').field('caption', 'Main gate').attach('file', JPEG, 'a.jpg'); assert.equal(up.status, 201); assert.equal(up.body.status, 'pending')
+  const id = up.body.id
+  assert.equal((await api().get('/media?entity=depot:noida')).body.length, 0)                        // anonymous: nothing
+  assert.equal((await api().get('/media?entity=depot:noida').set('Authorization', A)).body[0].status, 'pending')   // owner sees own
+  assert.equal((await api().get(`/media/file/${id}`)).status, 404); assert.equal((await api().get(`/media/file/${id}`).set('Authorization', A)).status, 200)
+  assert.equal((await api().get('/admin/media')).status, 401); assert.equal((await api().get('/admin/media').set('x-admin-token', 'admin-token-123456')).body.length, 1)
+  assert.equal((await api().post(`/admin/media/${id}`).set('x-admin-token', 'admin-token-123456').send({ status: 'maybe' })).status, 400)
+  assert.equal((await api().post(`/admin/media/${id}`).set('x-admin-token', 'admin-token-123456').send({ status: 'approved' })).status, 201)
+  assert.equal((await api().get('/media?entity=depot:noida')).body[0].caption, 'Main gate'); assert.equal((await api().get(`/media/file/${id}`)).headers['content-type'], 'image/jpeg')
+  assert.equal((await api().post(`/media/${id}/report`).set('Authorization', A).send({ reason: 'Not at this location' })).status, 201)
+  assert.equal((await api().post(`/media/${id}/report`).send({ reason: 'x' })).status, 401)
+  delete process.env.ADMIN_TOKEN; assert.equal((await api().get('/admin/media')).status, 503)
+})

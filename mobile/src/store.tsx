@@ -1,9 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { setToken } from './api'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { HI } from '../../shared/hi'
 import type { Place } from '../../shared/core'
 
-export interface User { method: 'email' | 'phone' | 'google'; name: string; email?: string; phone?: string; since: string }
+export interface User { method: 'email' | 'phone' | 'google'; name: string; email?: string; phone?: string; since: string; token?: string }
 export type SavedItem = { kind: 'route' | 'stop' | 'depot'; id: string }
 type Lang = 'en' | 'hi'; export type TextSize = 1 | 1.15 | 1.3; type Gps = 'unknown' | 'granted' | 'denied'; export type Seg = 'routes' | 'buses' | 'stops'
 interface S {
@@ -23,7 +24,7 @@ export function Store({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null); const [authReq, setAuthReq] = useState<{ after?: () => void } | null>(null)
   const [toast, setToast] = useState<S['toast']>(null); const [ready, setReady] = useState(false); const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => { AsyncStorage.multiGet([...KEYS]).then(r => { const g = (k: string) => r.find(x => x[0] === k)?.[1] ?? null
-    setLang(parse(g('ys.lang'), 'en')); setSize(parse(g('ys.size'), 1)); setSaved(parse(g('ys.saved'), [])); setGps(parse(g('ys.gps'), 'unknown')); setOnboarded(parse(g('ys.onb'), false)); setLocality(parse(g('ys.loc'), null)); setRecents(parse(g('ys.recents'), [])); setPlace(parse(g('ys.place'), null)); setUser(parse(g('ys.user'), null))
+    setLang(parse(g('ys.lang'), 'en')); setSize(parse(g('ys.size'), 1)); setSaved(parse(g('ys.saved'), [])); setGps(parse(g('ys.gps'), 'unknown')); setOnboarded(parse(g('ys.onb'), false)); setLocality(parse(g('ys.loc'), null)); setRecents(parse(g('ys.recents'), [])); setPlace(parse(g('ys.place'), null)); { const u = parse<User | null>(g('ys.user'), null); setUser(u); setToken(u?.token ?? null) }
   }).catch(() => {}).finally(() => setReady(true)) }, [])
   useEffect(() => { if (ready) AsyncStorage.multiSet([['ys.lang', JSON.stringify(lang)], ['ys.size', JSON.stringify(size)], ['ys.saved', JSON.stringify(saved)], ['ys.gps', JSON.stringify(gps)], ['ys.onb', JSON.stringify(onboarded)], ['ys.loc', JSON.stringify(locality)], ['ys.recents', JSON.stringify(recents)], ['ys.place', JSON.stringify(place)], ['ys.user', JSON.stringify(user)]]).catch(() => {}) }, [ready, lang, size, saved, gps, onboarded, locality, recents, place, user])
   const tr = (k: string) => (lang === 'hi' ? (HI as Record<string, string>)[k] ?? k : k)
@@ -34,8 +35,8 @@ export function Store({ children }: { children: React.ReactNode }) {
   const toggleSaved2 = (i: SavedItem) => { if (isSaved(i)) { setSaved(s => s.filter(x => !same(x, i))); showToast(tr('Removed from Saved'), () => setSaved(s => [...s, i])) } else { setSaved(s => [...s, i]); showToast(tr('Added to Saved')) } }
   const addRecent = (q: string) => { if (q.trim()) setRecents(r => [q, ...r.filter(x => x !== q)].slice(0, 8)) }
   const clearRecents = () => setRecents([])
-  const signIn = (u: User) => { setUser(u); const a = authReq?.after; setAuthReq(null); if (a) setTimeout(a, 0) }
-  const signOut = () => { setUser(null); showToast(tr('Signed out')) }
+  const signIn = (u: User) => { setUser(u); setToken(u.token ?? null); const a = authReq?.after; setAuthReq(null); if (a) setTimeout(a, 0) }
+  const signOut = () => { setUser(null); setToken(null); showToast(tr('Signed out')) }
   const requireAuth = (after?: () => void) => { if (user) after?.(); else setAuthReq({ after }) }
   return <Ctx.Provider value={{ lang, setLang, size, setSize, tr, fs: n => Math.round(n * size * 10) / 10, saved, isSaved, toggleSaved, gps, setGps, onboarded, setOnboarded, locality, setLocality, recents, addRecent, clearRecents, place, setPlace, user, signIn, signOut, authReq, requireAuth, closeAuth: () => setAuthReq(null), seg, setSeg, toast, showToast, ready }}>{children}</Ctx.Provider>
 }

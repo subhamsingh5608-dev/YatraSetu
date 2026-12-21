@@ -5,12 +5,13 @@ import * as ImagePicker from 'expo-image-picker'
 import { useVideoPlayer, VideoView } from 'expo-video'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AlertTriangle, Camera, Check, ChevronLeft, ChevronRight, Clock, Film, Flag, ImagePlus, Play, RefreshCw, ShieldCheck, Upload, X } from 'lucide-react-native'
-import { DATA, depotById, routeById, stopImg } from '../../shared/core'
+import { depotById, routeById, stopImg } from '../../shared/core'
 import { AppBar, Btn, Card, Chip, Label, Muted, Pill, Row, Soft, T, Tag } from './ui'
 import { Page, Unavail } from './parts'
 import { imgSrc } from './images'
 import { useNav } from './nav'
 import { useS } from './store'
+import { ApiError, apiBase, authHeaders, call } from './api'
 import { C } from './theme'
 
 /* ---------- Types and storage ---------- */
@@ -25,34 +26,41 @@ const ago = (iso?: string) => { if (!iso) return ''; const m = Math.max(1, Math.
 const full = (iso?: string) => iso ? new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : ''
 
 interface Report { mediaId: string; reason: string; details: string; at: string }
-interface M { mine: MediaItem[]; reports: Report[]; itemsFor(key: string): MediaItem[]; add(items: MediaItem[]): void; setStatus(ids: string[], s: MediaStatus, reason?: string): void; report(r: Report): void }
+interface M { load(key: string): Promise<void>; mine: MediaItem[]; reports: Report[]; itemsFor(key: string): MediaItem[]; add(items: MediaItem[]): void; setStatus(ids: string[], s: MediaStatus, reason?: string): void; report(r: Report): void }
 const Ctx = createContext<M>(null as unknown as M); export const useMedia = () => useContext(Ctx)
 export function MediaStore({ children }: { children: React.ReactNode }) {
-  const [mine, setMine] = useState<MediaItem[]>([]); const [reports, setReports] = useState<Report[]>([]); const [ready, setReady] = useState(false)
+  const [mine, setMine] = useState<MediaItem[]>([]); const [reports, setReports] = useState<Report[]>([]); const [ready, setReady] = useState(false); const [remote, setRemote] = useState<Record<string, MediaItem[]>>({})
+  const { user } = useS()
+  const load = useCallback(async (key: string) => {
+    if (!apiBase()) return
+    try { const rows = await call<any[]>(`/media?entity=${encodeURIComponent(key)}`); setRemote(r => ({ ...r, [key]: rows.map(x => ({ id: `s-${x.id}`, kind: x.kind, uri: apiBase() + x.url, caption: x.caption ?? (x.kind === 'video' ? 'Video' : 'Photo'), entity: key, status: x.status, at: x.createdAt, by: x.mine ? 'You' : x.by, reason: x.reason })) })) } catch { /* keep what we have */ }
+  }, [user?.token])
   useEffect(() => { AsyncStorage.multiGet(['ys.media', 'ys.reports']).then(r => { try { setMine(JSON.parse(r[0][1] ?? '[]')); setReports(JSON.parse(r[1][1] ?? '[]')) } catch { /* ignore */ } }).finally(() => setReady(true)) }, [])
   useEffect(() => { if (ready) AsyncStorage.multiSet([['ys.media', JSON.stringify(mine)], ['ys.reports', JSON.stringify(reports)]]).catch(() => {}) }, [mine, reports, ready])
   const itemsFor = useCallback((key: string): MediaItem[] => {
     const { type, id } = parseKey(key); const base: string[] = type === 'depot' ? (() => { const d = depotById(id); return d ? [d.img, ...d.gallery] : [] })() : type === 'stop' ? [stopImg(id)] : routeById(id) ? [routeById(id)!.img] : []
     const builtin: MediaItem[] = base.map((k, i) => ({ id: `b-${key}-${i}`, kind: 'photo', uri: `key:${k}`, caption: i === 0 ? 'Main view' : `View ${i + 1}`, entity: key, status: 'approved', by: 'Illustrative', builtin: true }))
-    return [...mine.filter(m => m.entity === key).sort((a, b) => (b.at ?? '').localeCompare(a.at ?? '')), ...builtin]
-  }, [mine])
-  return <Ctx.Provider value={{ mine, reports, itemsFor, add: x => setMine(m => [...x, ...m]), setStatus: (ids, s, reason) => setMine(m => m.map(i => ids.includes(i.id) ? { ...i, status: s, reason } : i)), report: r => setReports(x => [r, ...x]) }}>{children}</Ctx.Provider>
+    return [...(remote[key] ?? []), ...mine.filter(m => m.entity === key).sort((a, b) => (b.at ?? '').localeCompare(a.at ?? '')), ...builtin]
+  }, [mine, remote])
+  return <Ctx.Provider value={{ load, mine, reports, itemsFor, add: x => setMine(m => [...x, ...m]), setStatus: (ids, s, reason) => setMine(m => m.map(i => ids.includes(i.id) ? { ...i, status: s, reason } : i)), report: r => setReports(x => [r, ...x]) }}>{children}</Ctx.Provider>
 }
 
-/** Submission goes to the API when one exists. While the backend has no /media route yet (404) the item is queued on this device as pending. */
-async function submitMedia(items: MediaItem[], onProgress: (done: number) => void): Promise<void> {
-  const base = DATA.mode === 'api' ? DATA.apiBase : ''
+/** With a server: real multipart upload (needs sign-in). Without one (sample/offline mode): queued on this device as pending.
+ *  Returns true when the server stored the files. */
+async function submitMedia(items: MediaItem[], onProgress: (done: number) => void): Promise<boolean> {
+  if (!apiBase()) { for (let i = 0; i < items.length; i++) { await new Promise(r => setTimeout(r, 400)); onProgress(i + 1) } return false }
   for (let i = 0; i < items.length; i++) {
-    if (base) {
-      const c = new AbortController(); const t = setTimeout(() => c.abort(), 6000)
-      try { const r = await fetch(`${base}/media`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ entity: items[i].entity, kind: items[i].kind, caption: items[i].caption }), signal: c.signal }); if (!r.ok && r.status !== 404) throw new Error(String(r.status)) } finally { clearTimeout(t) }
-    }
-    await new Promise(r => setTimeout(r, 500)); onProgress(i + 1)
+    const it = items[i]; const form = new FormData()
+    form.append('entity', it.entity); form.append('caption', it.caption)
+    const ext = it.kind === 'video' ? 'mp4' : 'jpg'
+    form.append('file', { uri: it.uri, name: `upload-${Date.now()}.${ext}`, type: it.kind === 'video' ? 'video/mp4' : 'image/jpeg' } as unknown as Blob)
+    await call('/media', { form, timeoutMs: 120000 }); onProgress(i + 1)
   }
+  return true
 }
 
 /* ---------- Pieces ---------- */
-export const MediaImg = ({ uri, style, contain }: { uri: string; style: object; contain?: boolean }) => <Image source={uri.startsWith('key:') ? imgSrc(uri.slice(4)) : { uri }} style={style} resizeMode={contain ? 'contain' : 'cover'} accessibilityIgnoresInvertColors />
+export const MediaImg = ({ uri, style, contain }: { uri: string; style: object; contain?: boolean }) => <Image source={uri.startsWith('key:') ? imgSrc(uri.slice(4)) : uri.includes('/media/file/') ? { uri, headers: authHeaders() } : { uri }} style={style} resizeMode={contain ? 'contain' : 'cover'} accessibilityIgnoresInvertColors />
 const StatusBadge = ({ s }: { s: MediaStatus }) => s === 'approved' ? null : <View style={{ position: 'absolute', top: 8, left: 8 }}><Chip s={s === 'pending' ? 'UNVERIFIED' : 'UNAVAILABLE'}>{s === 'pending' ? 'Pending review' : 'Not approved'}</Chip></View>
 function Tile({ m, onPress }: { m: MediaItem; onPress: () => void }) {
   const { tr } = useS()
@@ -66,7 +74,7 @@ function Tile({ m, onPress }: { m: MediaItem; onPress: () => void }) {
 
 /* ---------- Gallery (01, 10, 11, 13) ---------- */
 export function MediaGallery({ keyId }: { keyId: string }) {
-  const { push, openSheet } = useNav(); const { tr, requireAuth } = useS(); const { itemsFor } = useMedia(); const [f, setF] = useState<'all' | 'photo' | 'video'>('all'); const [view, setView] = useState<number | null>(null)
+  const { push, openSheet } = useNav(); const { tr, requireAuth } = useS(); const { itemsFor, load } = useMedia(); useEffect(() => { load(keyId) }, [keyId, load]); const [f, setF] = useState<'all' | 'photo' | 'video'>('all'); const [view, setView] = useState<number | null>(null)
   const all = itemsFor(keyId); const real = all.filter(m => !m.builtin); const items = all.filter(m => f === 'all' || m.kind === f)
   const counts = { all: all.length, photo: all.filter(m => m.kind === 'photo').length, video: all.filter(m => m.kind === 'video').length }
   const share = () => requireAuth(() => push({ name: 'upload', id: keyId }))
@@ -120,14 +128,14 @@ function Viewer({ items, start, onClose }: { items: MediaItem[]; start: number; 
         : <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10 }}><T w="bold" size={20}>{tr('Report inappropriate media')}</T><Label>{tr('Select violation reason')}</Label>
           {REASONS.map(r => <Pressable key={r} accessibilityRole="radio" accessibilityState={{ selected: reason === r }} onPress={() => setReason(r)} style={{ flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12, borderRadius: 16, borderWidth: 1.5, borderColor: reason === r ? C.ink : C.line }}><View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: C.ink, alignItems: 'center', justifyContent: 'center' }}>{reason === r && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.ink }} />}</View><T style={{ flex: 1 }} size={14.5}>{tr(r)}</T></Pressable>)}
           <Label>{tr('Additional details (optional)')}</Label><TextInput value={det} onChangeText={t => setDet(t.slice(0, 200))} multiline placeholder={tr('Explain the issue...')} placeholderTextColor={C.ink2} style={{ backgroundColor: C.chip, borderRadius: 16, padding: 14, minHeight: 80, color: C.ink, fontSize: 15 }} /><Muted size={12}>{`${det.length}/200`}</Muted>
-          <Row><View style={{ flex: 1 }}><Btn alt label={tr('Cancel')} onPress={() => setRep(false)} /></View><View style={{ flex: 1 }}><Btn disabled={!reason} label={tr('Submit report')} onPress={() => { report({ mediaId: m.id, reason, details: det, at: new Date().toISOString() }); setSent(true); setReason(''); setDet('') }} /></View></Row></ScrollView>}</View>}
+          <Row><View style={{ flex: 1 }}><Btn alt label={tr('Cancel')} onPress={() => setRep(false)} /></View><View style={{ flex: 1 }}><Btn disabled={!reason} label={tr('Submit report')} onPress={() => { report({ mediaId: m.id, reason, details: det, at: new Date().toISOString() }); if (m.id.startsWith('s-')) call(`/media/${m.id.slice(2)}/report`, { json: { reason, details: det } }).catch(() => {}); setSent(true); setReason(''); setDet('') }} /></View></Row></ScrollView>}</View>}
   </View></Modal>
 }
 
 /* ---------- Upload flow (06, 07, 08, 09, 11, 12) ---------- */
 interface Pick { uri: string; kind: 'photo' | 'video'; name: string; sizeMB: number; durationS?: number }
 export function UploadFlow({ keyId }: { keyId: string }) {
-  const { pop } = useNav(); const { tr, user, showToast } = useS(); const { add, setStatus } = useMedia()
+  const { pop } = useNav(); const { tr, user, showToast } = useS(); const { add, setStatus, load } = useMedia(); const [server, setServer] = useState(false); const [failMsg, setFailMsg] = useState('')
   const [step, setStep] = useState<'form' | 'review' | 'progress' | 'fail' | 'done' | 'approved'>('form'); const [picks, setPicks] = useState<Pick[]>([]); const [note, setNote] = useState(''); const [err, setErr] = useState(''); const [done, setDone] = useState(0); const [ids, setIds] = useState<string[]>([])
   const type = parseKey(keyId).type
   const choose = async () => {
@@ -142,21 +150,21 @@ export function UploadFlow({ keyId }: { keyId: string }) {
   const submit = async () => {
     setStep('progress'); setDone(0)
     const items: MediaItem[] = picks.map((p, i) => ({ id: `u-${Date.now()}-${i}`, kind: p.kind, uri: p.uri, caption: note.trim() || p.name, entity: keyId, status: 'pending', at: new Date().toISOString(), by: user?.name ?? 'You', sizeMB: p.sizeMB, durationS: p.durationS }))
-    try { await submitMedia(items, setDone); add(items); setIds(items.map(i => i.id)); setStep('done') } catch { setStep('fail') }
+    try { const stored = await submitMedia(items, setDone); setServer(stored); if (stored) await load(keyId); else add(items); setIds(items.map(i => i.id)); setStep('done') } catch (e) { setFailMsg(e instanceof ApiError && e.status !== 0 ? e.message : ''); setStep('fail') }
   }
   const head = <AppBar title={tr('Share media')} />
   const Footer = ({ children }: { children: React.ReactNode }) => <View style={{ gap: 10 }}>{children}</View>
   if (step === 'progress') return <View style={{ flex: 1 }}>{head}<Page top={false}><View style={{ alignItems: 'center', gap: 14, paddingVertical: 50 }}><ActivityIndicator size="large" color={C.ink} /><T w="bold" size={20}>{tr('Uploading your media')}</T><Muted>{`${tr('Uploading')} ${Math.min(done + 1, picks.length)} ${tr('of')} ${picks.length} ${tr('files')}`}</Muted>
     <View style={{ height: 8, alignSelf: 'stretch', backgroundColor: C.chip, borderRadius: 9, overflow: 'hidden' }}><View style={{ width: `${(done / picks.length) * 100}%`, height: 8, backgroundColor: C.ink }} /></View></View></Page></View>
-  if (step === 'fail') return <View style={{ flex: 1 }}>{head}<Page top={false}><View style={{ alignItems: 'center', gap: 10, paddingTop: 30 }}><AlertTriangle size={40} color={C.rose} /><T w="bold" size={20}>{tr('Upload failed')}</T><Muted style={{ textAlign: 'center' }}>{tr('Network connection interrupted. Your form data and images have been preserved.')}</Muted></View>
+  if (step === 'fail') return <View style={{ flex: 1 }}>{head}<Page top={false}><View style={{ alignItems: 'center', gap: 10, paddingTop: 30 }}><AlertTriangle size={40} color={C.rose} /><T w="bold" size={20}>{tr('Upload failed')}</T><Muted style={{ textAlign: 'center' }}>{failMsg || tr('Network connection interrupted. Your form data and images have been preserved.')}</Muted></View>
     <Card><Label>{tr('Preserved submission')}</Label><T w="semi">{entityName(keyId)}</T><Muted>{`${picks.length} ${tr('files ready')} • ${note ? tr('Caption intact') : tr('No caption')}`}</Muted></Card>
     <Btn label={tr('Retry upload')} onPress={submit} icon={<RefreshCw size={18} color="#fff" />} /><Btn alt label={tr('Edit details first')} onPress={() => setStep('form')} /></Page></View>
   if (step === 'done' || step === 'approved') { const ok = step === 'approved'
     return <View style={{ flex: 1 }}>{head}<Page top={false}><View style={{ alignItems: 'center', gap: 12, paddingTop: 30 }}><View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: ok ? C.greenSoft : C.amberSoft, alignItems: 'center', justifyContent: 'center' }}>{ok ? <Check size={34} color={C.live} /> : <Clock size={34} color={C.amber} />}</View>
       <T w="bold" size={22} h>{tr(ok ? 'Your media is now visible' : 'Submitted for review')}</T><Muted size={15} style={{ textAlign: 'center' }}>{ok ? `${tr('Other commuters can now view your contribution on')} ${entityName(keyId)}.` : tr('Thank you for contributing. Your media will be visible after approval to help fellow commuters make informed trips.')}</Muted></View>
       <Btn label={tr(ok ? 'View in gallery' : 'Done')} onPress={pop} />
-      {!ok && <T color={C.ink2} size={13} style={{ textAlign: 'center' }} onPress={() => { setStatus(ids, 'approved'); setStep('approved') }}>{tr('Preview approved state (demo, no moderator yet)')}</T>}
-      {!ok && <T color={C.ink2} size={13} style={{ textAlign: 'center' }} onPress={() => { setStatus(ids.slice(0, 1), 'rejected', 'Number plate visible without blur. Please blur plates and faces, then upload again.'); showToast(tr('Rejection preview set on your first file (demo)')); pop() }}>{tr('Preview rejection (demo)')}</T>}</Page></View> }
+      {!ok && !server && <T color={C.ink2} size={13} style={{ textAlign: 'center' }} onPress={() => { setStatus(ids, 'approved'); setStep('approved') }}>{tr('Preview approved state (demo, no moderator yet)')}</T>}
+      {!ok && !server && <T color={C.ink2} size={13} style={{ textAlign: 'center' }} onPress={() => { setStatus(ids.slice(0, 1), 'rejected', 'Number plate visible without blur. Please blur plates and faces, then upload again.'); showToast(tr('Rejection preview set on your first file (demo)')); pop() }}>{tr('Preview rejection (demo)')}</T>}</Page></View> }
   if (step === 'review') return <View style={{ flex: 1 }}>{head}<Page top={false}><View><Label>{tr('Step 2 of 2')}</Label><T w="bold" size={22}>{tr('Review submission')}</T></View>
     <Card style={{ gap: 10 }}><Label>{`${tr('Media files')} (${picks.length})`}</Label><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{picks.map(p => <View key={p.uri} style={{ width: 96 }}>{p.kind === 'photo' ? <Image source={{ uri: p.uri }} style={{ width: 96, height: 96, borderRadius: 16 }} /> : <View style={{ width: 96, height: 96, borderRadius: 16, backgroundColor: '#1b1b1f', alignItems: 'center', justifyContent: 'center' }}><Film size={26} color="#fff" /></View>}<Muted size={11}>{`${p.sizeMB} MB`}</Muted></View>)}</View></Card>
     <Card style={{ gap: 6 }}><Label>{tr('Confirmed location')}</Label><T w="semi">{entityName(keyId)}</T><Label>{tr('Entity type')}</Label><T>{tr(TYPE_LABEL[type])}</T><Label>{tr('Descriptive note')}</Label><T>{note || '—'}</T></Card>
