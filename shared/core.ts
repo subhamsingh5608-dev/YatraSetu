@@ -5,6 +5,8 @@ export interface Route {
   id: string; operator: Operator; from: string; to: string; first?: string; last?: string
   headway?: string; timesStatus: Status; stops: string[]; stopsStatus: Status; depotId?: string
   depotLink: 'confirmed' | 'serves-stop' | 'unknown'; note?: string; img: string
+  /** Bus type when the source says so. Unset = not confirmed (the feeds we import do not carry it). */
+  busKind?: 'ac' | 'nonac' | 'ev'
 }
 export interface Depot {
   id: string; name: string; hi: string; operator: Operator; zone: string; address: string
@@ -37,17 +39,17 @@ export const DEPOTS: Depot[] = [
 export const CENTRAL = { name: 'DTC central helpline', number: '011-41400400', complaint: '1800118181' }
 
 export const ROUTES: Route[] = [
-  { id: '73', operator: 'DTC', from: 'Tilak Nagar', to: 'Anand Vihar ISBT', first: '05:07', last: '20:37', headway: 'about every 10 min',
+  { id: '73', busKind: 'ac', operator: 'DTC', from: 'Tilak Nagar', to: 'Anand Vihar ISBT', first: '05:07', last: '20:37', headway: 'about every 10 min',
     timesStatus: 'SCHEDULED', depotId: 'naraina', img: 'depot-red', depotLink: 'serves-stop', stopsStatus: 'UNVERIFIED',
     stops: ['Tilak Nagar', 'Naraina Depot', 'Dhaula Kuan', 'Moti Bagh', 'Lodhi Road', 'ITO', 'Anand Vihar ISBT'] },
-  { id: '753', operator: 'DTC', from: 'Mori Gate', to: 'Uttam Nagar', first: '06:10', timesStatus: 'SCHEDULED',
+  { id: '753', busKind: 'ev', operator: 'DTC', from: 'Mori Gate', to: 'Uttam Nagar', first: '06:10', timesStatus: 'SCHEDULED',
     depotId: 'naraina', img: 'terminal', depotLink: 'serves-stop', stopsStatus: 'UNVERIFIED',
     stops: ['Mori Gate', 'Kashmere Gate ISBT', 'Naraina Depot', 'Uttam Nagar'] },
   { id: '319', operator: 'DTC', from: 'Shahdara Terminal', to: 'Noida Sector 43', first: '05:00', last: '22:00', timesStatus: 'SCHEDULED',
     depotId: 'noida-dtc', img: 'stop-yellow', depotLink: 'unknown', stopsStatus: 'UNVERIFIED',
     stops: ['Shahdara Terminal', 'Anand Vihar', 'Noida Sector 15', 'Noida Sector 43'],
     note: 'Ends in Noida. Which depot runs it is not confirmed.' },
-  { id: '433', operator: 'DTC', from: 'Kalkaji Depot', to: 'Route end not loaded', timesStatus: 'UNAVAILABLE',
+  { id: '433', busKind: 'nonac', operator: 'DTC', from: 'Kalkaji Depot', to: 'Route end not loaded', timesStatus: 'UNAVAILABLE',
     depotId: 'kalkaji', img: 'depot-orange', depotLink: 'serves-stop', stopsStatus: 'UNAVAILABLE', stops: ['Kalkaji Depot'] },
   { id: '47B', operator: 'DTC', from: 'Kalkaji Depot', to: 'Route end not loaded', timesStatus: 'UNAVAILABLE',
     depotId: 'kalkaji', img: 'depot-teal', depotLink: 'serves-stop', stopsStatus: 'UNAVAILABLE', stops: ['Kalkaji Depot'] },

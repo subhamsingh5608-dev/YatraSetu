@@ -5,7 +5,7 @@ import { BlurView } from 'expo-blur'
 import { ArrowLeft, Ban, Bus, ChevronRight, Clock, Heart, HelpCircle, Info, Phone, Radio } from 'lucide-react-native'
 import { imgSrc } from './images'
 import { C, F, SH1 } from './theme'
-import { useS, nm, nm2, type SavedItem } from './store'
+import { useS, nm, type SavedItem } from './store'
 import { useNav } from './nav'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ROUTES, fmtKm, type Depot, type Route, type Status } from '../../shared/core'
@@ -56,7 +56,7 @@ export const Search = ({ placeholder, onPress, children }: { placeholder: string
   const body = <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.soft, borderRadius: 99, minHeight: 52, paddingHorizontal: 18, flex: 1 }}>{children}</View>
   return onPress ? <Pressable accessibilityRole="search" accessibilityLabel={placeholder} onPress={onPress}>{body}</Pressable> : body
 }
-export const Thumb = ({ img, size = 72, r = 18 }: { img: string; size?: number; r?: number }) => <Image source={imgSrc(img)} style={{ width: size, height: size, borderRadius: r }} accessibilityIgnoresInvertColors />
+export const Thumb = ({ img, size = 72, r = 18, fill }: { img: string; size?: number; r?: number; fill?: boolean }) => <Image source={imgSrc(img)} style={{ width: fill ? '100%' : size, height: size, borderRadius: r }} accessibilityIgnoresInvertColors />
 
 const Shade = () => <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.18)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.62)']} locations={[0, 0.3, 1]} style={StyleSheet.absoluteFill} />
 /** Big rounded photo card: tag row on top, content at the bottom (optionally on a frosted glass panel). */
@@ -71,8 +71,8 @@ export function ImgCard({ img, height = 190, width, top, children, onPress, labe
 export function DepotCard({ d, w, km }: { d: Depot; w?: number; km?: number }) {
   const { push } = useNav(); const { tr, lang } = useS(); const n = ROUTES.filter(r => r.depotId === d.id).length
   return <ImgCard img={d.img} height={330} width={w} label={`${nm(d, lang)}, ${d.zone}`} glass onPress={() => push({ name: 'depot', id: d.id })} top={<><Tag glass>{tr(d.zone)}</Tag><WPill>{d.operator}</WPill></>}>
-    <T w="bold" size={21} color="#fff" h>{nm(d, lang)}</T><T size={13.5} color="rgba(255,255,255,0.9)" style={{ marginTop: 4, marginBottom: 10 }}>{nm2(d, lang)}</T>
-    <Row style={{ flexWrap: 'wrap' }}><Tag glass icon={<Phone size={13} color="#fff" />}>{d.phones[0].number}</Tag><Tag glass icon={<Bus size={13} color="#fff" />}>{`${n} ${tr(n === 1 ? 'route' : 'routes')}`}</Tag>{km != null && <Tag glass>{fmtKm(km)}</Tag>}</Row></ImgCard>
+    <T w="bold" size={21} color="#fff" h style={{ marginBottom: 10 }}>{d.name}</T>
+    <Row style={{ flexWrap: 'wrap' }}><Tag glass icon={<Bus size={13} color="#fff" />}>{`${n} ${tr(n === 1 ? 'route' : 'routes')}`}</Tag>{km != null && <Tag glass>{fmtKm(km)}</Tag>}</Row></ImgCard>
 }
 export function Hero({ img, height = 300, left, right, bottomLeft, bottomRight }: { img: string; height?: number; left?: React.ReactNode; right?: React.ReactNode; bottomLeft?: React.ReactNode; bottomRight?: React.ReactNode }) {
   const { pop } = useNav(); const { tr } = useS(); const ins = useSafeAreaInsets()

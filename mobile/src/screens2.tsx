@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Pressable, ScrollView, TextInput, View } from 'react-native'
 import * as Location from 'expo-location'
-import { ArrowUpDown, Bus, Camera, Clock, Heart, History, Languages, Navigation, Search as SearchIcon, SlidersHorizontal, Sparkles, X, Snowflake, Accessibility, ArrowDownToLine, Info } from 'lucide-react-native'
+import { ArrowUpDown, Camera, Clock, Heart, History, Navigation, Search as SearchIcon, SlidersHorizontal, Sparkles, X, Snowflake, Accessibility, ArrowDownToLine, Info } from 'lucide-react-native'
 import { ALERTS, ALIGARH_SOURCES, CENTRAL, DATA, DEPOTS, ROUTES, STOPS, depotById, depotsNear, liveFor, nearbyStops, popularRoutes, routeById, search, type Live, type NearStop, type Route } from '../../shared/core'
 import { AppBar, Board, Btn, CallBtn, Card, Chev, Chip, DepotCard, IconBtn, Label, Muted, Pill, Pills, Ribbon, Search, SheetTitle, Soft, Tag, Thumb, T, H1, Row, WPill, ImgCard, linkLabel, Illustrative } from './ui'
 import { Block, DepotRow, ExpandText, HScroll, KindIcon, LocationPill, MapCard, Page, RouteTile, StopRow, Unavail, ViewAll, kindLabel, mapsDirections, useAnchor, type Kind } from './parts'
 import { Report } from './screens'
+import { BUS_KIND_LABEL, BusArt } from './art'
 import { useS, nm } from './store'
 import { useNav } from './nav'
 import { C } from './theme'
@@ -14,15 +15,13 @@ const ListPage = ({ title, children, sub }: { title: string; sub?: React.ReactNo
 
 /* ---------------- Home ---------------- */
 export function Home() {
-  const { push, goto } = useNav(); const { tr, lang, setLang, gps, place, setPlace } = useS(); const a = useAnchor()
+  const { push, goto } = useNav(); const { tr, gps, place, setPlace } = useS(); const a = useAnchor()
   const [stops, setStops] = useState<NearStop[] | null>(null)
   useEffect(() => { if (gps === 'granted' && !place) Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).then(p => setPlace({ name: 'Current location', lat: p.coords.latitude, lng: p.coords.longitude, gps: true })).catch(() => {}) /* eslint-disable-next-line */ }, [])
   useEffect(() => { let on = true; setStops(null); nearbyStops(a, 30).then(r => on && setStops(r)); return () => { on = false } }, [a.lat, a.lng])
   const depots = depotsNear(a).slice(0, 6); const pop = popularRoutes(10).slice(0, 3)
   return <Page>
-    <Row><View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' }}><Bus size={20} color="#fff" /></View><T w="bold" size={18}>YatraSetu</T><View style={{ flex: 1 }} />
-      <Tag onPress={() => setLang(lang === 'en' ? 'hi' : 'en')} icon={<Languages size={14} color={C.ink} />}>{lang === 'en' ? 'EN' : 'हिं'}</Tag></Row>
-    <View style={{ gap: 6 }}><LocationPill /><H1>{tr('Where are you going?')}</H1><Muted size={15}>{tr('Find your bus, route or nearest stop across Delhi NCR.')}</Muted></View>
+    <View style={{ gap: 6 }}><H1>{tr('Where are you going?')}</H1><Muted size={15}>{tr('Find your bus, route or nearest stop across Delhi NCR.')}</Muted></View>
     <Search placeholder={tr('Search buses, routes, stops...')} onPress={() => push({ name: 'search' })}><SearchIcon size={20} color={C.ink2} /><T color={C.ink2} lines={1} style={{ flex: 1 }}>{tr('Search buses, routes, stops...')}</T></Search>
     {DATA.mode === 'cache' && <Ribbon><T size={13.5} color={C.amberInk}><T w="bold" size={13.5} color={C.amberInk}>{tr('Offline.')} </T>{`Showing the copy saved on ${new Date(DATA.cachedAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}. Times may have changed.`}</T></Ribbon>}
     {ALERTS.length === 0 && <Ribbon><T size={13.5} color={C.amberInk}><T w="bold" size={13.5} color={C.amberInk}>{tr('No alerts feed yet.')} </T>{tr('A quiet screen does not mean a quiet network.')}</T></Ribbon>}
@@ -124,7 +123,6 @@ export function Depots() {
   return <Page>
     <Row style={{ justifyContent: 'space-between' }}><H1>{tr('Depots')}</H1><Tag>{`${DEPOTS.length} ${tr('depots')}`}</Tag></Row>
     <Muted size={15}>{tr('Explore public bus depots and terminals across Delhi NCR')}</Muted>
-    <LocationPill />
     <Row><Search placeholder={tr('Search depot name or locality...')}><SearchIcon size={20} color={C.ink2} /><TextInput value={q} onChangeText={setQ} placeholder={tr('Search depot name or locality...')} placeholderTextColor={C.ink2} accessibilityLabel={tr('Search depots')} style={{ flex: 1, fontSize: 15, color: C.ink, minHeight: 48 }} /></Search>
       <IconBtn label={`${tr('Filter')}${active ? ` (${active})` : ''}`} on={false} onPress={() => openSheet(<FilterSheet ops={ops} zones={zones} onApply={(o, z) => { setOps(o); setZones(z) }} />)} icon={<SlidersHorizontal size={20} color={active ? C.blue : C.ink} />} />
       <IconBtn label={tr('Sort')} onPress={() => openSheet(<SortSheet sort={sort} onPick={setSort} />)} icon={<ArrowUpDown size={20} color={C.ink} />} /></Row>
@@ -137,9 +135,10 @@ export function Depots() {
 
 /* ---------------- Depot detail ---------------- */
 export function DepotDetail({ id }: { id: string }) {
-  const { push, openSheet } = useNav(); const { tr, lang, isSaved, toggleSaved } = useS(); const d = depotById(id)!; const rs = ROUTES.filter(r => r.depotId === d.id); const saved = isSaved({ kind: 'depot', id: d.id })
+  const { push, openSheet } = useNav(); const { tr, lang, isSaved, toggleSaved, requireAuth } = useS(); const d = depotById(id)!; const rs = ROUTES.filter(r => r.depotId === d.id); const saved = isSaved({ kind: 'depot', id: d.id })
   const about = `${nm(d, lang)} is a ${d.operator} bus depot in the ${d.zone.toLowerCase()} zone of the region (${d.address}). ${rs.length ? `${rs.length} ${rs.length === 1 ? 'route calls' : 'routes call'} at this depot in our data.` : 'No routes are linked to it in our data yet.'} ${d.note ?? ''} The operator has not published which buses are allotted to each depot, so route lists here are marked as unconfirmed until they are verified.`
   return <View style={{ flex: 1 }}><AppBar title={tr('Depot details')} /><Page top={false}>
+    <View style={{ height: 190, borderRadius: 28, overflow: 'hidden' }}><Thumb img={d.img} size={190} r={0} fill /><View style={{ position: 'absolute', right: 10, bottom: 10 }}><Illustrative /></View></View>
     <View style={{ gap: 10 }}><Row style={{ flexWrap: 'wrap' }}><Tag>{d.operator}</Tag><Tag>{`${tr(d.zone)} ${tr('zone')}`}</Tag></Row><H1 size={26}>{nm(d, lang)}</H1><Muted size={15}>{d.address}</Muted></View>
     <Row><View style={{ flex: 1.3 }}><Btn label={tr('Get directions')} onPress={() => mapsDirections(d.lat, d.lng)} icon={<Navigation size={18} color="#fff" />} /></View>
       <View style={{ flex: 1 }}><Btn alt label={tr(saved ? 'Saved' : 'Save')} onPress={() => toggleSaved({ kind: 'depot', id: d.id })} icon={<Heart size={18} color={C.ink} fill={saved ? C.ink : 'none'} />} /></View></Row>
@@ -161,10 +160,11 @@ export function DepotDetail({ id }: { id: string }) {
     <Block title={tr('Associated buses')}><Unavail soon text="Individual bus numbers and types need the operator’s fleet data, which is not published yet." /></Block>
     <Block title={tr('Depot facilities')}><Unavail soon text="Helpdesk, shelter, EV charging and accessibility details for this depot will appear once verified." /></Block>
 
-    <Block title={tr('Photos & videos')} right={<Illustrative />}>
-      <HScroll>{[d.img, ...d.gallery].map(g => <Thumb key={g} img={g} size={150} r={22} />)}</HScroll>
-      <Unavail soon text="Videos" />
-      <Btn alt label={tr('Add photo or report a problem')} onPress={() => openSheet(<Report what={`Depot: ${d.name}`} />)} icon={<Camera size={18} color={C.ink} />} /></Block>
+    <Block title={tr('Photos & videos')} right={<ViewAll onPress={() => push({ name: 'media', id: `depot:${d.id}` })} />}>
+      <HScroll>{[d.img, ...d.gallery].map(g => <Pressable key={g} accessibilityRole="button" accessibilityLabel={tr('Open gallery')} onPress={() => push({ name: 'media', id: `depot:${d.id}` })}><Thumb img={g} size={150} r={22} /></Pressable>)}</HScroll>
+      <Row style={{ justifyContent: 'space-between' }}><Illustrative /><Muted>{tr('Videos: Coming Soon')}</Muted></Row>
+      <Btn alt label={tr('Share photos or videos')} onPress={() => requireAuth(() => push({ name: 'upload', id: `depot:${d.id}` }))} icon={<Camera size={18} color={C.ink} />} />
+      <T w="semi" size={13.5} color={C.blue} style={{ textAlign: 'center' }} onPress={() => openSheet(<Report what={`Depot: ${d.name}`} />)}>{tr('Report a problem with this depot')}</T></Block>
 
     <Block title={tr('Public contact & support')}>
       {d.phones.map(p => <Card key={p.number} style={{ gap: 10 }}><Row style={{ justifyContent: 'space-between' }}><T w="semi" style={{ flex: 1 }}>{tr(p.label)}</T><Chip s={p.status} /></Row><CallBtn n={p.number} label={`${p.status === 'UNVERIFIED' ? tr('Unconfirmed · ') : ''}${p.number}`} /></Card>)}
@@ -190,15 +190,17 @@ export function BusScreen({ id }: { id: string }) {
   const [live, setLive] = useState<Live | null>(null)
   useEffect(() => { let on = true; liveFor(r.id).then(v => on && setLive(v)); return () => { on = false } }, [r.id])
   const Cell = ({ k, v, soon }: { k: string; v?: string; soon?: boolean }) => <View style={{ flex: 1, minWidth: '45%', gap: 2 }}><Label>{k}</Label>{v ? <T w="semi">{v}</T> : <Muted>{tr(soon ? 'Coming Soon' : 'Data not available')}</Muted>}</View>
+  const on = (l: string) => l === 'Full AC' && (r.busKind === 'ac' || r.busKind === 'ev')
   const usps: [string, typeof Snowflake][] = [['Full AC', Snowflake], ['Ultra low floor', ArrowDownToLine], ['Kneeling ramp', Accessibility]]
   return <View style={{ flex: 1 }}><AppBar title={tr('Bus details')} /><Page top={false}>
     <Card style={{ gap: 12 }}>
+      <BusArt kind={r.busKind ?? 'unknown'} route={r.id} /><Muted size={12.5}>{tr(BUS_KIND_LABEL[r.busKind ?? 'unknown'])} · {tr('Illustrative image of the bus type, not this exact vehicle')}</Muted>
       <Row style={{ justifyContent: 'space-between' }}><Chip s={live?.status === 'LIVE' ? 'LIVE' : 'UNAVAILABLE'}>{live?.status === 'LIVE' ? tr('Live now') : tr('Live status unavailable')}</Chip><Muted>{tr('Plate number')}: {tr('Data not available')}</Muted></Row>
       <Row style={{ gap: 12 }}><Board id={r.id} big /><View style={{ flex: 1 }}><T w="bold" lines={2}>{OPERATOR_NAME[r.operator]}</T><Muted>{`${r.from} → ${r.to}`}</Muted></View></Row>
       <Muted>{tr('Vehicle model')}: {tr('Data not available')}</Muted></Card>
 
     <Block title={tr('Bus features')}>
-      <Row style={{ flexWrap: 'wrap' }}>{usps.map(([l, I]) => <View key={l} accessibilityLabel={`${l}: ${tr('not confirmed')}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderStyle: 'dashed', borderColor: C.ink2, borderRadius: 99, paddingHorizontal: 12, minHeight: 34 }}><I size={15} color={C.ink2} /><T size={13} w="medium" color={C.ink2}>{tr(l)}</T></View>)}</Row>
+      <Row style={{ flexWrap: 'wrap' }}>{usps.map(([l, I]) => <View key={l} accessibilityLabel={`${l}: ${tr(on(l) ? 'confirmed' : 'not confirmed')}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderStyle: on(l) ? 'solid' : 'dashed', borderColor: on(l) ? C.blue : C.ink2, backgroundColor: on(l) ? C.blueSoft : 'transparent', borderRadius: 99, paddingHorizontal: 12, minHeight: 34 }}><I size={15} color={on(l) ? C.blue : C.ink2} /><T size={13} w="medium" color={on(l) ? C.blue : C.ink2}>{tr(l)}</T></View>)}</Row>
       <Muted>{tr('Not confirmed for this bus yet. Features such as Full AC, Ultra low floor and Kneeling ramp appear once the operator’s fleet data is connected.')}</Muted></Block>
 
     <Block title={tr('Next approaching stop')}><Soft><Row style={{ gap: 10 }}><Clock size={18} color={C.ink2} /><T w="semi">{tr('Currently unavailable')}</T></Row><Muted style={{ marginTop: 6 }}>{tr('Arrival predictions per stop need a real-time trip-updates feed, which is not connected yet.')}</Muted></Soft>

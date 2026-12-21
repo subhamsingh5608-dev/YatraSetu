@@ -4,11 +4,12 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as Location from 'expo-location'
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg'
-import { Building2, Bus, Camera, Clock, Compass, Flag, Image as ImageIcon, Info, Languages, MapPin, Map as MapIcon, Navigation, Sparkles, X } from 'lucide-react-native'
+import { Building2, Bus, Camera, Clock, Compass, Flag, Image as ImageIcon, Languages, MapPin, Map as MapIcon, Navigation, Sparkles, X } from 'lucide-react-native'
 import { DATA, depotById, liveFor, outstationFor, routeById, stopImg, stopRoutes, type Live, type OutDep, type OutResult } from '../../shared/core'
-import { AppBar, Board, Btn, Card, Chev, Chip, Hero, IconBtn, Illustrative, Label, Muted, Pill, Pills, Ribbon, RouteRow, SaveBtn, Sec, SheetTitle, Soft, Tag, Thumb, T, H1, Row, WPill, ImgCard, linkLabel } from './ui'
+import { AppBar, Board, Btn, Card, Chev, Chip, IconBtn, Label, Muted, Pill, Pills, Ribbon, RouteRow, SaveBtn, Sec, SheetTitle, Soft, Tag, Thumb, T, H1, Row, WPill, ImgCard, linkLabel } from './ui'
 import { imgSrc } from './images'
 import { HeroPage, Page } from './parts'
+import { ArtHero, RouteArt, StopArt } from './art'
 import { useS, nm } from './store'
 import { useNav } from './nav'
 import { C } from './theme'
@@ -36,7 +37,7 @@ export function RouteDetail({ id }: { id: string }) {
   const { push } = useNav(); const { tr, lang } = useS(); const r = routeById(id)!; const d = depotById(r.depotId); const [dir, setDir] = useState(0); const stops = dir ? [...r.stops].reverse() : r.stops
   const [live, setLive] = useState<Live | null>(null)
   useEffect(() => { let on = true; const go = () => liveFor(r.id).then(v => on && setLive(v)); go(); const t = setInterval(go, 20000); return () => { on = false; clearInterval(t) } }, [r.id])
-  return <HeroPage hero={<Hero img={r.img} height={250} right={<SaveBtn kind="route" id={r.id} />} bottomLeft={<Board id={r.id} big w />} bottomRight={<Illustrative />} />}>
+  return <HeroPage hero={<ArtHero height={230} right={<SaveBtn kind="route" id={r.id} />} bottomLeft={<Board id={r.id} big w />}><RouteArt id={r.id} /></ArtHero>}>
     <View><H1 size={23}>{dir ? `${r.to} → ${r.from}` : `${r.from} → ${r.to}`}</H1>
       <Row style={{ marginTop: 8, flexWrap: 'wrap' }}><Chip s={r.timesStatus} /><Tag>{r.operator}</Tag><Tag icon={<Clock size={13} color={C.ink} />}>{r.first ? `${tr('First')} ${r.first}${r.last ? ` · ${tr('Last')} ${r.last}` : ''}` : tr('Timetable not loaded')}</Tag>{r.headway ? <Tag>{r.headway}</Tag> : null}</Row></View>
     {live && (live.status === 'LIVE'
@@ -63,12 +64,15 @@ export function RouteMap({ id }: { id: string }) {
 
 /* 8 Stop */
 export function StopDetail({ name }: { name: string }) {
-  const { openSheet } = useNav(); const { tr } = useS(); const rs = stopRoutes(name)
-  return <HeroPage hero={<Hero img={stopImg(name)} height={230} right={<SaveBtn kind="stop" id={name} />} bottomLeft={<View><T size={12} w="bold" color="rgba(255,255,255,0.85)" style={{ letterSpacing: 0.5, textTransform: 'uppercase' }}>{tr('Bus stop')}</T><T w="bold" size={23} color="#fff" h>{name}</T></View>} />}>
+  const { openSheet, push } = useNav(); const { tr, requireAuth } = useS(); const rs = stopRoutes(name)
+  return <HeroPage hero={<ArtHero right={<SaveBtn kind="stop" id={name} />}><StopArt /></ArtHero>}>
+    <View style={{ gap: 4 }}><Label>{tr('Bus stop')}</Label><H1 size={25}>{name}</H1><Row style={{ marginTop: 4 }}><Tag>{`${rs.length} ${tr(rs.length === 1 ? 'route' : 'routes')}`}</Tag><Tag>{tr('Photos are community shared')}</Tag></Row></View>
     <Soft><Row><Clock size={18} color={C.ink} /><T w="bold">{tr('Next buses')}</T><View style={{ flex: 1 }} /><Chip s="UNAVAILABLE">{tr('No live feed')}</Chip></Row><Muted style={{ marginTop: 8 }}>{tr('A countdown appears only when a real-time feed is active. Until then, see each route’s scheduled first and last bus.')}</Muted></Soft>
     <Sec right={<Tag>{String(rs.length)}</Tag>}>{tr('Routes passing')}</Sec>
     {rs.length ? rs.slice(0, 40).map(r => <RouteRow key={r.id} r={r} />) : <Soft><Muted>{tr('No routes loaded for this stop yet.')}</Muted></Soft>}
-    <Btn alt label={tr('Add photo or report a problem')} onPress={() => openSheet(<Report what={`Stop: ${name}`} />)} icon={<Camera size={18} color={C.ink} />} />
+    <Sec right={<T w="semi" size={14} color={C.blue} onPress={() => push({ name: 'media', id: `stop:${name}` })}>{tr('View all')}</T>}>{tr('Photos & videos')}</Sec>
+    <Row><Thumb img={stopImg(name)} size={110} r={20} /><View style={{ flex: 1, gap: 8 }}><Muted>{tr('See what it looks like in real life. Visited recently? Help fellow commuters.')}</Muted><Btn small alt label={tr('Share media')} onPress={() => requireAuth(() => push({ name: 'upload', id: `stop:${name}` }))} icon={<Camera size={16} color={C.ink} />} /></View></Row>
+    <Btn alt label={tr('Report a problem with this stop')} onPress={() => openSheet(<Report what={`Stop: ${name}`} />)} />
   </HeroPage>
 }
 
@@ -120,15 +124,6 @@ export function Saved() {
 }
 
 /* 12 Profile / 13 About */
-export function Profile() {
-  const { push } = useNav(); const { tr, lang, setLang, size, setSize } = useS()
-  return <Page><H1>{tr('Profile')}</H1>
-    <ImgCard img="bus-step" height={150} label={tr('Commuter')}><T w="bold" size={18} color="#fff">{tr('Commuter')}</T><T color="rgba(255,255,255,0.9)">{tr('Delhi NCR · Guest')}</T></ImgCard>
-    <Card><Row style={{ marginBottom: 10 }}><Languages size={18} color={C.ink} /><T w="bold">{tr('Language · भाषा')}</T></Row><Row><Pill flex label={tr('English')} on={lang === 'en'} onPress={() => setLang('en')} /><Pill flex label="हिन्दी" on={lang === 'hi'} onPress={() => setLang('hi')} /></Row></Card>
-    <Card><T w="semi" style={{ marginBottom: 10 }}>{tr('Text size')}</T><Row>{([[1, 'Normal'], [1.15, 'Large'], [1.3, 'Largest']] as const).map(([v, l]) => <Pill key={v} flex label={tr(l)} on={size === v} onPress={() => setSize(v)} />)}</Row></Card>
-    <Card onPress={() => push({ name: 'about' })}><Row style={{ gap: 12 }}><View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Info size={19} color={C.ink} /></View><View style={{ flex: 1 }}><T w="bold">{tr('About & data labels')}</T><Muted>{tr('What Live, Scheduled, Unverified and Unavailable mean')}</Muted></View><Chev /></Row></Card>
-  </Page>
-}
 export function About() {
   const { tr } = useS()
   return <View style={{ flex: 1 }}><AppBar title={tr('About YatraSetu')} /><Page top={false}>

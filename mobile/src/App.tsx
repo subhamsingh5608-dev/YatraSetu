@@ -9,9 +9,12 @@ import { Building2, Compass, Heart, Home as HomeIcon, User } from 'lucide-react-
 import { configurePlatform, loadRemote } from '../../shared/core'
 import { Nav, useNav, type Entry, type Tab } from './nav'
 import { Store, useS } from './store'
-import { About, Aligarh, Onboarding, Profile, RouteDetail, RouteMap, Saved, StopDetail } from './screens'
+import { About, Aligarh, Onboarding, RouteDetail, RouteMap, Saved, StopDetail } from './screens'
 import { BusScreen, DepotDetail, Depots, Explore, Home, NearbyStops, RoutesList, SearchScreen } from './screens2'
 import { SheetHost, T } from './ui'
+import { MediaGallery, MediaStore, UploadFlow } from './media'
+import { AppHeader, AuthModal, Profile } from './account'
+import { HeaderOn } from './parts'
 import { C, SH2 } from './theme'
 
 // Android emulator reaches the computer's localhost at 10.0.2.2. Set EXPO_PUBLIC_API_URL for a phone on Wi-Fi, or 'off' for the bundled sample.
@@ -31,6 +34,8 @@ function render(e: Entry) {
     case 'routemap': return <RouteMap id={e.id!} />
     case 'aligarh': return <Aligarh />
     case 'about': return <About />
+    case 'media': return <MediaGallery keyId={e.id!} />
+    case 'upload': return <UploadFlow keyId={e.id!} />
     case 'nearby': return <NearbyStops />
     case 'routes': return <RoutesList id={e.id ?? 'all'} />
   }
@@ -45,18 +50,19 @@ function Shell() {
   if (!onboarded) return <Onboarding />
   const top = stack[stack.length - 1]; const Root = ROOT[tab]
   return <View style={{ flex: 1, backgroundColor: C.bg }}>
-    <View style={{ flex: 1 }}>{top ? render(top) : <Root />}</View>
+    {!top && <AppHeader />}
+    <HeaderOn.Provider value={!top}><View style={{ flex: 1 }}>{top ? render(top) : <Root />}</View></HeaderOn.Provider>
     {toast && <View style={{ position: 'absolute', left: 20, right: 20, bottom: ins.bottom + 96, backgroundColor: C.ink, borderRadius: 18, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}><T color="#fff" style={{ flex: 1 }}>{toast.msg}</T>{toast.undo ? <Pressable accessibilityRole="button" onPress={toast.undo}><T w="bold" color="#8DB8FF">{tr('Undo')}</T></Pressable> : null}</View>}
     <View accessibilityRole="tablist" style={[{ position: 'absolute', left: 20, right: 20, bottom: ins.bottom + 12, height: 64, borderRadius: 99, overflow: 'hidden', borderWidth: 1, borderColor: C.line }, SH2]}>
       <BlurView intensity={40} tint="light" style={{ flex: 1, flexDirection: 'row', padding: 6, backgroundColor: 'rgba(255,255,255,0.88)' }}>
         {TABS.map(([k, I, l]) => { const on = tab === k; return <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={tr(l)} onPress={() => setTab(k)}
           style={{ flex: 1, borderRadius: 99, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: on ? C.ink : 'transparent' }}><I size={21} color={on ? '#fff' : C.ink2} /><T size={10.5} w="semi" color={on ? '#fff' : C.ink2}>{tr(l)}</T></Pressable> })}
       </BlurView></View>
-    <SheetHost /></View>
+    <SheetHost /><AuthModal /></View>
 }
 export default function App() {
   const [fonts] = useFonts({ InstrumentSans_400Regular, InstrumentSans_500Medium, InstrumentSans_600SemiBold, InstrumentSans_700Bold }); const [ready, setReady] = useState(false)
   useEffect(() => { loadRemote().finally(() => setReady(true)) }, [])   // API, then saved copy, then bundled sample
   if (!fonts || !ready) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg }}><ActivityIndicator color={C.ink} /></View>
-  return <SafeAreaProvider><Store><Nav><StatusBar style="dark" /><Shell /></Nav></Store></SafeAreaProvider>
+  return <SafeAreaProvider><Store><MediaStore><Nav><StatusBar style="dark" /><Shell /></Nav></MediaStore></Store></SafeAreaProvider>
 }

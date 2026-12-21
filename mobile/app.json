@@ -26,6 +26,7 @@
     },
     "scheme": "yatrasetu",
     "plugins": [
+      ["expo-image-picker", { "photosPermission": "YatraSetu needs your photo library so you can share photos and videos of stops and depots." }],
       [
         "expo-location",
         {

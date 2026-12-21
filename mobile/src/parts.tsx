@@ -1,18 +1,20 @@
-import React, { useState } from 'react'
+import React, { createContext, useContext, useState } from 'react'
 import { Image, Linking, Pressable, ScrollView, View } from 'react-native'
 import * as Location from 'expo-location'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Bus, Building2, Check, ChevronDown, Clock, Info, MapPin, Navigation, Phone, Route as RouteIcon, Signpost } from 'lucide-react-native'
+import { Bus, Building2, Check, ChevronDown, Clock, Info, MapPin, Navigation, Route as RouteIcon, Signpost } from 'lucide-react-native'
 import { AREAS, DEFAULT_PLACE, ROUTES, fmtKm, type Depot, type Place, type Route } from '../../shared/core'
-import { Board, Btn, Card, Chev, Muted, Row, SheetTitle, Soft, Tag, Thumb, T, Chip } from './ui'
+import { Board, Btn, Card, Chev, Muted, Row, SheetTitle, Soft, Tag, T, Chip } from './ui'
 import { useNav } from './nav'
-import { useS, nm } from './store'
+import { useS } from './store'
 import { C } from './theme'
 
 /* ---------- Page scaffolds ---------- */
+/** True while the fixed app header is showing, so tab pages skip the status-bar padding. */
+export const HeaderOn = createContext(false)
 export function Page({ children, top = true }: { children: React.ReactNode; top?: boolean }) {
-  const ins = useSafeAreaInsets()
-  return <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: top ? ins.top + 16 : 8, paddingBottom: 130, gap: 16 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+  const ins = useSafeAreaInsets(); const hdr = useContext(HeaderOn)
+  return <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: top && !hdr ? ins.top + 16 : 8, paddingBottom: 130, gap: 16 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{children}</ScrollView>
 }
 export const HeroPage = ({ hero, children }: { hero: React.ReactNode; children: React.ReactNode }) => <ScrollView contentContainerStyle={{ paddingBottom: 130 }} showsVerticalScrollIndicator={false}>{hero}<View style={{ padding: 20, gap: 18 }}>{children}</View></ScrollView>
 export const HScroll = ({ children, snap }: { children: React.ReactNode; snap?: number }) => <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={snap} decelerationRate="fast" style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 14, paddingBottom: 10 }}>{children}</ScrollView>
@@ -85,13 +87,11 @@ export const mapsDirections = (lat: number, lng: number) => Linking.openURL(`htt
 
 /* ---------- Rows ---------- */
 export function DepotRow({ d, km }: { d: Depot; km?: number }) {
-  const { push } = useNav(); const { tr, lang } = useS(); const n = ROUTES.filter(r => r.depotId === d.id).length; const [loc] = d.address.split(',').slice(1, 2)
-  return <Card style={{ gap: 12 }} onPress={() => push({ name: 'depot', id: d.id })} label={`${nm(d, lang)}, ${d.zone}`}>
-    <Row style={{ gap: 12, alignItems: 'flex-start' }}><Thumb img={d.img} size={72} r={20} />
-      <View style={{ flex: 1 }}><T w="bold" size={17} h>{nm(d, lang)}</T><Muted>{`${(loc ?? d.address).trim()} • ${tr(d.zone)}`}</Muted>
-        <Row style={{ marginTop: 8, flexWrap: 'wrap', gap: 6 }}><Tag small>{d.operator}</Tag><Tag small icon={<Bus size={11} color={C.ink} />}>{`${n} ${tr(n === 1 ? 'route' : 'routes')}`}</Tag>{km != null && <Tag small icon={<MapPin size={11} color={C.ink} />}>{fmtKm(km)}</Tag>}</Row></View></Row>
-    <T size={13.5} color={C.ink2} lines={2}>{d.address}</T>
-    <Row style={{ justifyContent: 'space-between' }}><Row style={{ gap: 6 }}><Phone size={14} color={C.ink2} /><Muted size={13}>{d.phones[0]?.number ?? tr('Data not available')}</Muted></Row><T w="semi" size={14} color={C.blue}>{tr('Details')} ›</T></Row></Card>
+  const { push } = useNav(); const { tr } = useS(); const n = ROUTES.filter(r => r.depotId === d.id).length; const [loc] = d.address.split(',').slice(1, 2)
+  return <Card style={{ gap: 10 }} onPress={() => push({ name: 'depot', id: d.id })} label={`${d.name}, ${d.zone}`}>
+    <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}><View style={{ flex: 1 }}><T w="bold" size={17} h>{d.name}</T><Muted>{`${(loc ?? d.address).trim()} • ${tr(d.zone)}`}</Muted></View><Chev /></Row>
+    <Row style={{ flexWrap: 'wrap', gap: 6 }}><Tag small>{d.operator}</Tag><Tag small icon={<Bus size={11} color={C.ink} />}>{`${n} ${tr(n === 1 ? 'route' : 'routes')}`}</Tag>{km != null && <Tag small icon={<MapPin size={11} color={C.ink} />}>{fmtKm(km)}</Tag>}</Row>
+    <T size={13.5} color={C.ink2} lines={2}>{d.address}</T></Card>
 }
 export function StopRow({ name, km, routes }: { name: string; km?: number; routes: number }) {
   const { push } = useNav(); const { tr } = useS()
