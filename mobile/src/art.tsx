@@ -77,3 +77,37 @@ export function ArtHero({ children, right, bottomLeft, height = 230 }: { childre
     <View style={{ position: 'absolute', left: 20, right: 20, top: ins.top + 12, flexDirection: 'row', justifyContent: 'space-between' }}><IconBtn glass label={tr('Back')} onPress={pop} icon={<ArrowLeft size={20} color={C.ink} />} />{right}</View>
     {bottomLeft && <View style={{ position: 'absolute', left: 20, bottom: 16 }}>{bottomLeft}</View>}</View>
 }
+
+/* ---------- Hero cards (match the Figma hero banners; backgrounds from the supplied reference art) ---------- */
+import { Image } from 'react-native'
+import { LinearGradient } from 'expo-linear-gradient'
+import { T } from './ui'
+const HERO_BG = { bus: require('../assets/img/hero-bus.png'), stop: require('../assets/img/hero-stop.png'), route: require('../assets/img/hero-route.png') }
+const ASPECT = { bus: 900 / 523, stop: 900 / 563, route: 900 / 477 }
+
+/** Back button (and an optional right action) above a rounded hero card. */
+export function HeroShell({ right, children }: { right?: React.ReactNode; children: React.ReactNode }) {
+  const { pop } = useNav(); const { tr } = useS(); const ins = useSafeAreaInsets()
+  return <View style={{ paddingTop: ins.top + 8, paddingHorizontal: 16, gap: 12 }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><IconBtn label={tr('Back')} onPress={pop} icon={<ArrowLeft size={20} color={C.ink} />} />{right}</View>
+    {children}</View>
+}
+/** A pill used on hero cards. */
+export const HeroPill = ({ children, tone = 'white', dot }: { children: React.ReactNode; tone?: 'white' | 'dark' | 'blue' | 'glass'; dot?: string }) => {
+  const bg = tone === 'white' ? '#fff' : tone === 'blue' ? '#1D5FEA' : tone === 'dark' ? 'rgba(18,24,48,0.82)' : 'rgba(255,255,255,0.18)'
+  const fg = tone === 'white' ? C.ink : '#fff'
+  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: bg, borderRadius: 99, paddingHorizontal: 14, minHeight: 34, alignSelf: 'flex-start', borderWidth: tone === 'glass' ? 1 : 0, borderColor: 'rgba(255,255,255,0.35)' }}>{dot ? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: dot }} /> : null}<T w="semi" size={13.5} color={fg} lines={1}>{children as string}</T></View>
+}
+export function HeroCard({ kind, top, topRight, eyebrow, title, subtitle, bottomRight, note }: { kind: 'bus' | 'stop' | 'route'; top?: React.ReactNode; topRight?: React.ReactNode; eyebrow?: string; title: string; subtitle?: string; bottomRight?: React.ReactNode; note?: string }) {
+  return <View style={{ borderRadius: 30, overflow: 'hidden', backgroundColor: '#0B2A6B', aspectRatio: ASPECT[kind], minHeight: 210 }}>
+    <Image source={HERO_BG[kind]} style={{ position: 'absolute', width: '100%', height: '100%' }} resizeMode="cover" accessibilityIgnoresInvertColors />
+    <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(3,10,30,0.78)']} start={{ x: 0, y: 0.25 }} end={{ x: 0, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 0 }} />
+    <View style={{ position: 'absolute', left: 14, right: 14, top: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}><View style={{ flexShrink: 1, flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{top}</View>{topRight}</View>
+    <View style={{ position: 'absolute', left: 18, right: 14, bottom: 16, flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
+      <View style={{ flex: 1, gap: 3 }}>
+        {eyebrow ? <T w="semi" size={12} color="rgba(210,225,255,0.95)" style={{ letterSpacing: 1.2 }}>{eyebrow.toUpperCase()}</T> : null}
+        <T w="bold" size={24} color="#fff" lines={3}>{title}</T>
+        {subtitle ? <T size={14} color="rgba(235,242,255,0.92)" lines={2}>{subtitle}</T> : null}
+        {note ? <T size={11} color="rgba(235,242,255,0.7)">{note}</T> : null}</View>
+      <View style={{ flexShrink: 0 }}>{bottomRight}</View></View></View>
+}

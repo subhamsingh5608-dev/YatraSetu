@@ -9,7 +9,7 @@ import { DATA, depotById, liveFor, outstationFor, routeById, stopImg, stopRoutes
 import { AppBar, Board, Btn, Card, Chev, Chip, IconBtn, Label, Muted, Pill, Pills, Ribbon, RouteRow, SaveBtn, Sec, SheetTitle, Soft, Tag, Thumb, T, H1, Row, WPill, ImgCard, linkLabel } from './ui'
 import { imgSrc } from './images'
 import { HeroPage, Page } from './parts'
-import { ArtHero, RouteArt, StopArt } from './art'
+import { HeroCard, HeroPill, HeroShell } from './art'
 import { useS, nm } from './store'
 import { useNav } from './nav'
 import { C } from './theme'
@@ -37,7 +37,7 @@ export function RouteDetail({ id }: { id: string }) {
   const { push } = useNav(); const { tr, lang } = useS(); const r = routeById(id)!; const d = depotById(r.depotId); const [dir, setDir] = useState(0); const stops = dir ? [...r.stops].reverse() : r.stops
   const [live, setLive] = useState<Live | null>(null)
   useEffect(() => { let on = true; const go = () => liveFor(r.id).then(v => on && setLive(v)); go(); const t = setInterval(go, 20000); return () => { on = false; clearInterval(t) } }, [r.id])
-  return <HeroPage hero={<ArtHero height={230} right={<SaveBtn kind="route" id={r.id} />} bottomLeft={<Board id={r.id} big w />}><RouteArt id={r.id} /></ArtHero>}>
+  return <HeroPage hero={<HeroShell right={<SaveBtn kind="route" id={r.id} />}><HeroCard kind="route" eyebrow={tr('Bus route')} title={`${r.from} ⇄ ${r.to}`} top={<><HeroPill><T w="bold" size={16} color="#1D5FEA">{r.id}</T></HeroPill><HeroPill tone="glass">{r.operator}</HeroPill></>} topRight={live?.status === 'LIVE' ? <HeroPill tone="glass" dot="#3DDC97">{tr('Live')}</HeroPill> : <HeroPill tone="glass">{tr('Schedule only')}</HeroPill>} bottomRight={r.headway ? <HeroPill>{r.headway.replace(/^about every /i, 'Every ')}</HeroPill> : r.first ? <HeroPill>{`${tr('First')} ${r.first}`}</HeroPill> : undefined} /></HeroShell>}>
     <View><H1 size={23}>{dir ? `${r.to} → ${r.from}` : `${r.from} → ${r.to}`}</H1>
       <Row style={{ marginTop: 8, flexWrap: 'wrap' }}><Chip s={r.timesStatus} /><Tag>{r.operator}</Tag><Tag icon={<Clock size={13} color={C.ink} />}>{r.first ? `${tr('First')} ${r.first}${r.last ? ` · ${tr('Last')} ${r.last}` : ''}` : tr('Timetable not loaded')}</Tag>{r.headway ? <Tag>{r.headway}</Tag> : null}</Row></View>
     {live && (live.status === 'LIVE'
@@ -65,7 +65,7 @@ export function RouteMap({ id }: { id: string }) {
 /* 8 Stop */
 export function StopDetail({ name }: { name: string }) {
   const { openSheet, push } = useNav(); const { tr, requireAuth } = useS(); const rs = stopRoutes(name)
-  return <HeroPage hero={<ArtHero right={<SaveBtn kind="stop" id={name} />}><StopArt /></ArtHero>}>
+  return <HeroPage hero={<HeroShell right={<SaveBtn kind="stop" id={name} />}><HeroCard kind="stop" title={name} subtitle={`${rs.length} ${tr(rs.length === 1 ? 'route stops here' : 'routes stop here')}`} note={tr('Illustrative artwork')} top={<HeroPill><Bus size={16} color="#1D5FEA" /> {tr('Bus stop')}</HeroPill>} topRight={<HeroPill tone="dark">{tr('No live feed')}</HeroPill>} bottomRight={<HeroPill>{`${rs.length} ${tr(rs.length === 1 ? 'route' : 'routes')}`}</HeroPill>} /></HeroShell>}>
     <View style={{ gap: 4 }}><Label>{tr('Bus stop')}</Label><H1 size={25}>{name}</H1><Row style={{ marginTop: 4 }}><Tag>{`${rs.length} ${tr(rs.length === 1 ? 'route' : 'routes')}`}</Tag><Tag>{tr('Photos are community shared')}</Tag></Row></View>
     <Soft><Row><Clock size={18} color={C.ink} /><T w="bold">{tr('Next buses')}</T><View style={{ flex: 1 }} /><Chip s="UNAVAILABLE">{tr('No live feed')}</Chip></Row><Muted style={{ marginTop: 8 }}>{tr('A countdown appears only when a real-time feed is active. Until then, see each route’s scheduled first and last bus.')}</Muted></Soft>
     <Sec right={<Tag>{String(rs.length)}</Tag>}>{tr('Routes passing')}</Sec>

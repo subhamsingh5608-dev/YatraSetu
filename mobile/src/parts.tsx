@@ -2,9 +2,11 @@ import React, { createContext, useContext, useState } from 'react'
 import { Image, Linking, Pressable, ScrollView, View } from 'react-native'
 import * as Location from 'expo-location'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Bus, Building2, Check, ChevronDown, Clock, Info, MapPin, Navigation, Route as RouteIcon, Signpost } from 'lucide-react-native'
+import { Bookmark, Bus, Building2, Check, ChevronDown, Clock, Info, MapPin, Navigation, Route as RouteIcon, Signpost } from 'lucide-react-native'
 import { AREAS, DEFAULT_PLACE, ROUTES, fmtKm, type Depot, type Place, type Route } from '../../shared/core'
-import { Board, Btn, Card, Chev, Muted, Row, SheetTitle, Soft, Tag, T, Chip } from './ui'
+import { LinearGradient } from 'expo-linear-gradient'
+import { imgSrc } from './images'
+import { Board, Illustrative, Btn, Card, Chev, Muted, Row, SheetTitle, Soft, Tag, T, Chip } from './ui'
 import { useNav } from './nav'
 import { useS } from './store'
 import { C } from './theme'
@@ -14,7 +16,7 @@ import { C } from './theme'
 export const HeaderOn = createContext(false)
 export function Page({ children, top = true }: { children: React.ReactNode; top?: boolean }) {
   const ins = useSafeAreaInsets(); const hdr = useContext(HeaderOn)
-  return <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: top && !hdr ? ins.top + 16 : 8, paddingBottom: 130, gap: 16 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+  return <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: top && !hdr ? ins.top + 16 : 8, paddingBottom: 130, gap: 16 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>{children}</ScrollView>
 }
 export const HeroPage = ({ hero, children }: { hero: React.ReactNode; children: React.ReactNode }) => <ScrollView contentContainerStyle={{ paddingBottom: 130 }} showsVerticalScrollIndicator={false}>{hero}<View style={{ padding: 20, gap: 18 }}>{children}</View></ScrollView>
 export const HScroll = ({ children, snap }: { children: React.ReactNode; snap?: number }) => <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={snap} decelerationRate="fast" style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 14, paddingBottom: 10 }}>{children}</ScrollView>
@@ -87,11 +89,17 @@ export const mapsDirections = (lat: number, lng: number) => Linking.openURL(`htt
 
 /* ---------- Rows ---------- */
 export function DepotRow({ d, km }: { d: Depot; km?: number }) {
-  const { push } = useNav(); const { tr } = useS(); const n = ROUTES.filter(r => r.depotId === d.id).length; const [loc] = d.address.split(',').slice(1, 2)
-  return <Card style={{ gap: 10 }} onPress={() => push({ name: 'depot', id: d.id })} label={`${d.name}, ${d.zone}`}>
-    <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}><View style={{ flex: 1 }}><T w="bold" size={17} h>{d.name}</T><Muted>{`${(loc ?? d.address).trim()} • ${tr(d.zone)}`}</Muted></View><Chev /></Row>
-    <Row style={{ flexWrap: 'wrap', gap: 6 }}><Tag small>{d.operator}</Tag><Tag small icon={<Bus size={11} color={C.ink} />}>{`${n} ${tr(n === 1 ? 'route' : 'routes')}`}</Tag>{km != null && <Tag small icon={<MapPin size={11} color={C.ink} />}>{fmtKm(km)}</Tag>}</Row>
-    <T size={13.5} color={C.ink2} lines={2}>{d.address}</T></Card>
+  const { push } = useNav(); const { tr, isSaved, toggleSaved } = useS(); const n = ROUTES.filter(r => r.depotId === d.id).length; const [loc] = d.address.split(',').slice(1, 2); const on = isSaved({ kind: 'depot', id: d.id })
+  return <Card style={{ padding: 12, gap: 12, borderRadius: 30 }} onPress={() => push({ name: 'depot', id: d.id })} label={`${d.name}, ${d.zone}`}>
+    <View style={{ height: 190, borderRadius: 22, overflow: 'hidden', backgroundColor: C.chip }}>
+      <Image source={imgSrc(d.img)} style={{ position: 'absolute', width: '100%', height: '100%' }} resizeMode="cover" accessibilityIgnoresInvertColors />
+      <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.72)']} start={{ x: 0, y: 0.3 }} end={{ x: 0, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+      <Pressable accessibilityRole="button" accessibilityLabel={tr(on ? 'Remove from saved' : 'Save')} accessibilityState={{ selected: on }} onPress={() => toggleSaved({ kind: 'depot', id: d.id })} hitSlop={6} style={{ position: 'absolute', top: 12, right: 12, width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Bookmark size={20} color={C.ink} fill={on ? C.ink : 'none'} /></Pressable>
+      <View style={{ position: 'absolute', left: 16, right: 16, bottom: 14, gap: 2 }}><T w="bold" size={22} color="#fff" lines={2}>{d.name}</T>
+        <Row style={{ gap: 5 }}><MapPin size={15} color="#fff" /><T size={14} color="rgba(255,255,255,0.95)" lines={1} style={{ flex: 1 }}>{`${(loc ?? d.address).trim()} • ${tr(d.zone)}`}</T></Row></View>
+      <View style={{ position: 'absolute', top: 12, left: 12 }}><Illustrative /></View></View>
+    <Row style={{ flexWrap: 'wrap', gap: 8, paddingHorizontal: 4 }}><Tag>{d.operator}</Tag><Tag icon={<Bus size={13} color={C.ink} />}>{`${n} ${tr(n === 1 ? 'route' : 'routes')}`}</Tag>{km != null && <Tag icon={<MapPin size={13} color={C.ink} />}>{fmtKm(km)}</Tag>}</Row>
+    <T size={14.5} color={C.ink2} lines={2} style={{ paddingHorizontal: 4, paddingBottom: 4 }}>{d.address}</T></Card>
 }
 export function StopRow({ name, km, routes }: { name: string; km?: number; routes: number }) {
   const { push } = useNav(); const { tr } = useS()

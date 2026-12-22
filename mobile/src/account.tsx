@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Modal, Pressable, StyleSheet, Switch, TextInput, View, Linking } from 'react-native'
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View, Linking } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as Location from 'expo-location'
 import { Bell, Bus, ChevronRight, HelpCircle, Info, LogIn, LogOut, Mail, MapPin, MessageSquare, Pencil, Shield, Smartphone, Type, User as UserIcon, X, Languages } from 'lucide-react-native'
@@ -59,8 +59,8 @@ export function AuthModal() {
     run(async () => fromServer(await call('/auth/phone/verify', { json: { phone, code: otp } })))
   }
   return <Modal visible={!!authReq} transparent animationType="slide" onRequestClose={close}>
-    <View style={{ flex: 1, justifyContent: 'flex-end' }}><Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(14,14,16,0.5)' }]} onPress={close} accessibilityLabel="Close" />
-      <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, paddingBottom: 36, gap: 12 }}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}><Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(14,14,16,0.5)' }]} onPress={close} accessibilityLabel="Close" />
+      <ScrollView keyboardShouldPersistTaps="handled" bounces={false} style={{ flexGrow: 0, backgroundColor: '#fff', borderTopLeftRadius: 30, borderTopRightRadius: 30, maxHeight: '92%' }} contentContainerStyle={{ padding: 20, paddingBottom: 36, gap: 12 }}>
         <Row style={{ justifyContent: 'space-between' }}><T w="bold" size={21} h style={{ flex: 1 }}>{mode === 'choose' ? tr('Sign in to save') : mode === 'email' ? tr(create ? 'Create account' : 'Sign in with email') : tr('Sign in with mobile')}</T>
           <Pressable accessibilityRole="button" accessibilityLabel={tr('Close')} onPress={close} hitSlop={10}><X size={22} color={C.ink} /></Pressable></Row>
         {mode === 'choose' && <>
@@ -88,7 +88,7 @@ export function AuthModal() {
           {err ? <T color={C.rose} size={13.5}>{err}</T> : null}
           <Btn disabled={busy} label={tr('Verify and sign in')} onPress={verify} /><T color={C.ink2} size={13} style={{ textAlign: 'center' }} onPress={() => setMode('phone')}>{tr('Change number')}</T></>}
         {mode !== 'choose' && !live() && <Muted size={12} style={{ textAlign: 'center' }}>{tr('Offline demo: this account is only stored on this phone.')}</Muted>}
-      </View></View></Modal>
+      </ScrollView></KeyboardAvoidingView></Modal>
 }
 
 /* ---------- Profile & Settings ---------- */

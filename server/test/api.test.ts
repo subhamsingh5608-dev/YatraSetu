@@ -140,5 +140,13 @@ test('media: upload, privacy until approved, moderation, report', async () => {
   assert.equal((await api().get('/media?entity=depot:noida')).body[0].caption, 'Main gate'); assert.equal((await api().get(`/media/file/${id}`)).headers['content-type'], 'image/jpeg')
   assert.equal((await api().post(`/media/${id}/report`).set('Authorization', A).send({ reason: 'Not at this location' })).status, 201)
   assert.equal((await api().post(`/media/${id}/report`).send({ reason: 'x' })).status, 401)
+  // withdraw: pending/rejected can be cancelled by the owner only; approved cannot
+  const up2 = await api().post('/media').set('Authorization', A).field('entity', 'stop:AIIMS').attach('file', JPEG, 'b.jpg'); const id2 = up2.body.id
+  const other = (await api().post('/auth/register').send({ email: 'other@example.com', password: 'another pass' })).body.token
+  assert.equal((await api().delete(`/media/${id2}`).set('Authorization', `Bearer ${other}`)).status, 404)
+  assert.equal((await api().delete(`/media/${id2}`)).status, 401)
+  assert.equal((await api().delete(`/media/${id2}`).set('Authorization', A)).status, 200)
+  assert.equal((await api().get('/media?entity=stop:AIIMS').set('Authorization', A)).body.length, 0)
+  assert.equal((await api().delete(`/media/${id}`).set('Authorization', A)).status, 400)   // approved
   delete process.env.ADMIN_TOKEN; assert.equal((await api().get('/admin/media')).status, 503)
 })

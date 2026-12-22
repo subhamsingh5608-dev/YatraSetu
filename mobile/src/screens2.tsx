@@ -3,10 +3,10 @@ import { Pressable, ScrollView, TextInput, View } from 'react-native'
 import * as Location from 'expo-location'
 import { ArrowUpDown, Camera, Clock, Heart, History, Navigation, Search as SearchIcon, SlidersHorizontal, Sparkles, X, Snowflake, Accessibility, ArrowDownToLine, Info } from 'lucide-react-native'
 import { ALERTS, ALIGARH_SOURCES, CENTRAL, DATA, DEPOTS, ROUTES, STOPS, depotById, depotsNear, liveFor, nearbyStops, popularRoutes, routeById, search, type Live, type NearStop, type Route } from '../../shared/core'
-import { AppBar, Board, Btn, CallBtn, Card, Chev, Chip, DepotCard, IconBtn, Label, Muted, Pill, Pills, Ribbon, Search, SheetTitle, Soft, Tag, Thumb, T, H1, Row, WPill, ImgCard, linkLabel, Illustrative } from './ui'
+import { AppBar, Btn, CallBtn, Card, Chev, Chip, DepotCard, IconBtn, Label, Muted, Pill, Pills, Ribbon, Search, SheetTitle, Soft, Tag, Thumb, T, H1, Row, WPill, ImgCard, linkLabel, Illustrative } from './ui'
 import { Block, DepotRow, ExpandText, HScroll, KindIcon, LocationPill, MapCard, Page, RouteTile, StopRow, Unavail, ViewAll, kindLabel, mapsDirections, useAnchor, type Kind } from './parts'
 import { Report } from './screens'
-import { BUS_KIND_LABEL, BusArt } from './art'
+import { BUS_KIND_LABEL, HeroCard, HeroPill, HeroShell } from './art'
 import { useS, nm } from './store'
 import { useNav } from './nav'
 import { C } from './theme'
@@ -192,11 +192,12 @@ export function BusScreen({ id }: { id: string }) {
   const Cell = ({ k, v, soon }: { k: string; v?: string; soon?: boolean }) => <View style={{ flex: 1, minWidth: '45%', gap: 2 }}><Label>{k}</Label>{v ? <T w="semi">{v}</T> : <Muted>{tr(soon ? 'Coming Soon' : 'Data not available')}</Muted>}</View>
   const on = (l: string) => l === 'Full AC' && (r.busKind === 'ac' || r.busKind === 'ev')
   const usps: [string, typeof Snowflake][] = [['Full AC', Snowflake], ['Ultra low floor', ArrowDownToLine], ['Kneeling ramp', Accessibility]]
-  return <View style={{ flex: 1 }}><AppBar title={tr('Bus details')} /><Page top={false}>
+  return <View style={{ flex: 1 }}><ScrollView contentContainerStyle={{ paddingBottom: 130 }} showsVerticalScrollIndicator={false}>
+    <HeroShell><HeroCard kind="bus" eyebrow={tr(OPERATOR_NAME[r.operator])} title={tr(BUS_KIND_LABEL[r.busKind ?? 'unknown'])} subtitle={`${r.from} → ${r.to}`} note={tr('Illustrative image of the bus type, not this exact vehicle')}
+      top={<HeroPill dot={live?.status === 'LIVE' ? '#12A150' : '#8A93A6'}>{live?.status === 'LIVE' ? tr('Live now') : tr('Not live')}</HeroPill>}
+      topRight={<HeroPill tone="dark">{`${tr('Plate')}: N/A`}</HeroPill>} bottomRight={<HeroPill tone="blue">{`${tr('Route')} ${r.id}`}</HeroPill>} /></HeroShell>
+    <View style={{ padding: 20, gap: 18 }}>
     <Card style={{ gap: 12 }}>
-      <BusArt kind={r.busKind ?? 'unknown'} route={r.id} /><Muted size={12.5}>{tr(BUS_KIND_LABEL[r.busKind ?? 'unknown'])} · {tr('Illustrative image of the bus type, not this exact vehicle')}</Muted>
-      <Row style={{ justifyContent: 'space-between' }}><Chip s={live?.status === 'LIVE' ? 'LIVE' : 'UNAVAILABLE'}>{live?.status === 'LIVE' ? tr('Live now') : tr('Live status unavailable')}</Chip><Muted>{tr('Plate number')}: {tr('Data not available')}</Muted></Row>
-      <Row style={{ gap: 12 }}><Board id={r.id} big /><View style={{ flex: 1 }}><T w="bold" lines={2}>{OPERATOR_NAME[r.operator]}</T><Muted>{`${r.from} → ${r.to}`}</Muted></View></Row>
       <Muted>{tr('Vehicle model')}: {tr('Data not available')}</Muted></Card>
 
     <Block title={tr('Bus features')}>
@@ -219,5 +220,5 @@ export function BusScreen({ id }: { id: string }) {
       <Row style={{ alignItems: 'flex-start', gap: 14 }}><Cell k={tr('Peak frequency')} v={r.headway} /><Cell k={tr('Off-peak frequency')} /></Row></Card>
       <Btn alt label={tr('View scheduled timetable')} onPress={() => push({ name: 'route', id: r.id })} /></Block>
     <Muted>{`${tr('Data source')}: ${DATA.sourceName}`}</Muted>
-  </Page></View>
+  </View></ScrollView></View>
 }

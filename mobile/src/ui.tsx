@@ -1,5 +1,5 @@
 import React from 'react'
-import { Image, ImageBackground, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native'
+import { Image, ImageBackground, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import { BlurView } from 'expo-blur'
 import { ArrowLeft, Ban, Bus, ChevronRight, Clock, Heart, HelpCircle, Info, Phone, Radio } from 'lucide-react-native'
@@ -106,8 +106,8 @@ export const Chev = () => <ChevronRight size={18} color={C.ink2} />
 export function SheetHost() {
   const { sheet, closeSheet } = useNav()
   return <Modal visible={!!sheet} transparent animationType="slide" onRequestClose={closeSheet}>
-    <View style={{ flex: 1, justifyContent: 'flex-end' }}><Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(14,14,16,0.5)' }]} onPress={closeSheet} accessibilityLabel="Close" />
-      <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, paddingTop: 8, paddingBottom: 34, maxHeight: '85%' }}>
-        <View style={{ width: 40, height: 5, borderRadius: 9, backgroundColor: 'rgba(14,14,16,0.15)', alignSelf: 'center', marginVertical: 8 }} />{sheet}</View></View></Modal>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}><Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(14,14,16,0.5)' }]} onPress={closeSheet} accessibilityLabel="Close" />
+      <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 34, maxHeight: '88%' }}>
+        <View style={{ width: 40, height: 5, borderRadius: 9, backgroundColor: 'rgba(14,14,16,0.15)', alignSelf: 'center', marginVertical: 8 }} /><ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{sheet}</ScrollView></View></KeyboardAvoidingView></Modal>
 }
 export const SheetTitle = ({ children }: { children: string }) => <T w="bold" size={20} h style={{ marginBottom: 14 }}>{children}</T>

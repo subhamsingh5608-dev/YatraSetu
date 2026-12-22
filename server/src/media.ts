@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Inject, NotFoundException, Param, ParseIntPipe, Post, Query, Req, Res, ServiceUnavailableException, UnauthorizedException, UploadedFile, UseInterceptors } from '@nestjs/common'
+import { BadRequestException, Body, Controller, Delete, Get, Inject, NotFoundException, Param, ParseIntPipe, Post, Query, Req, Res, ServiceUnavailableException, UnauthorizedException, UploadedFile, UseInterceptors } from '@nestjs/common'
 import { FileInterceptor } from '@nestjs/platform-express'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -47,6 +47,13 @@ export class MediaController {
     if (m.status !== 'approved') { const u = await this.auth.userFrom(req); if (!u || u.id !== m.user_id) throw new NotFoundException() }
     res.setHeader('Content-Type', m.mime); res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Cache-Control', m.status === 'approved' ? 'public, max-age=86400' : 'private, no-store')
     res.sendFile(path.join(UPLOAD_DIR(), m.file))
+  }
+  /** The uploader can withdraw their own submission while it is pending or after it was rejected. */
+  @Delete(':id') async cancel(@Req() req: Request, @Param('id', ParseIntPipe) id: number) {
+    const u = await this.auth.need(req)
+    const m = await this.pg.one<{ file: string; status: string; user_id: number }>('select file,status,user_id from media where id=$1', [id]); if (!m || m.user_id !== u.id) throw new NotFoundException()
+    if (m.status === 'approved') throw new BadRequestException('Approved media cannot be withdrawn here. Use Report or contact support.')
+    await this.pg.q('delete from media where id=$1', [id]); fs.rmSync(path.join(UPLOAD_DIR(), m.file), { force: true }); return { cancelled: true }
   }
   @Post(':id/report') async report(@Req() req: Request, @Param('id', ParseIntPipe) id: number, @Body() b: { reason?: string; details?: string }) {
     const u = await this.auth.need(req); const reason = String(b?.reason ?? '').trim().slice(0, 120); if (!reason) throw new BadRequestException('reason is required')
