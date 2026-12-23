@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { ImageBackground, Pressable, TextInput, View } from 'react-native'
+import { ImageBackground, Pressable, ScrollView, Share, TextInput, View } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as Location from 'expo-location'
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg'
-import { Building2, Bus, Camera, Clock, Compass, Flag, Image as ImageIcon, Languages, MapPin, Map as MapIcon, Navigation, Sparkles, X } from 'lucide-react-native'
+import { ArrowLeft, ArrowRight, Building2, Bus, ChevronsUpDown, Search, Share2, Camera, Clock, Compass, Flag, Image as ImageIcon, Languages, MapPin, Navigation, Sparkles, X } from 'lucide-react-native'
 import { DATA, depotById, liveFor, outstationFor, routeById, stopImg, stopRoutes, type Live, type OutDep, type OutResult } from '../../shared/core'
 import { AppBar, Board, Btn, Card, Chev, Chip, IconBtn, Label, Muted, Pill, Pills, Ribbon, RouteRow, SaveBtn, Sec, SheetTitle, Soft, Tag, Thumb, T, H1, Row, WPill, ImgCard, linkLabel } from './ui'
 import { imgSrc } from './images'
@@ -33,26 +33,60 @@ export function Onboarding() {
 }
 
 /* 6 Route / 7 Map */
+const SOURCE: Record<string, string> = { DTC: 'Delhi Open Transit Data (DTC)', DIMTS: 'Delhi Open Transit Data (DIMTS)', UPSRTC: 'reclaim.city rebuild of UPSRTC data (unofficial)' }
 export function RouteDetail({ id }: { id: string }) {
-  const { push } = useNav(); const { tr, lang } = useS(); const r = routeById(id)!; const d = depotById(r.depotId); const [dir, setDir] = useState(0); const stops = dir ? [...r.stops].reverse() : r.stops
+  const { push, pop } = useNav(); const { tr, lang } = useS(); const r = routeById(id)!; const d = depotById(r.depotId); const ins = useSafeAreaInsets()
+  const [dir, setDir] = useState(0); const [q, setQ] = useState(''); const [all, setAll] = useState(false)
+  const stops = dir ? [...r.stops].reverse() : r.stops; const dest = dir ? r.from : r.to; const n = stops.length
+  const mid = stops.slice(1, -1); const via = mid.length > 3 ? [mid[Math.floor(mid.length * 0.2)], mid[Math.floor(mid.length * 0.5)], mid[Math.floor(mid.length * 0.8)]] : mid
   const [live, setLive] = useState<Live | null>(null)
   useEffect(() => { let on = true; const go = () => liveFor(r.id).then(v => on && setLive(v)); go(); const t = setInterval(go, 20000); return () => { on = false; clearInterval(t) } }, [r.id])
-  return <HeroPage hero={<HeroShell right={<SaveBtn kind="route" id={r.id} />}><HeroCard kind="route" eyebrow={tr('Bus route')} title={`${r.from} ⇄ ${r.to}`} top={<><HeroPill><T w="bold" size={16} color="#1D5FEA">{r.id}</T></HeroPill><HeroPill tone="glass">{r.operator}</HeroPill></>} topRight={live?.status === 'LIVE' ? <HeroPill tone="glass" dot="#3DDC97">{tr('Live')}</HeroPill> : <HeroPill tone="glass">{tr('Schedule only')}</HeroPill>} bottomRight={r.headway ? <HeroPill>{r.headway.replace(/^about every /i, 'Every ')}</HeroPill> : r.first ? <HeroPill>{`${tr('First')} ${r.first}`}</HeroPill> : undefined} /></HeroShell>}>
-    <View><H1 size={23}>{dir ? `${r.to} → ${r.from}` : `${r.from} → ${r.to}`}</H1>
-      <Row style={{ marginTop: 8, flexWrap: 'wrap' }}><Chip s={r.timesStatus} /><Tag>{r.operator}</Tag><Tag icon={<Clock size={13} color={C.ink} />}>{r.first ? `${tr('First')} ${r.first}${r.last ? ` · ${tr('Last')} ${r.last}` : ''}` : tr('Timetable not loaded')}</Tag>{r.headway ? <Tag>{r.headway}</Tag> : null}</Row></View>
-    {live && (live.status === 'LIVE'
-      ? <Ribbon live><T size={13.5} color={C.liveInk}><T w="bold" size={13.5} color={C.liveInk}>{live.count === 0 ? tr('No buses on this route are reporting right now') : `${live.count} ${tr('buses reporting live now')}`}</T>{live.feedAgeS != null ? ` · ${tr('updated')} ${live.feedAgeS}s ${tr('ago')}` : ''}</T></Ribbon>
-      : <Ribbon>{tr('Live positions are not available right now. Showing the timetable only.')}</Ribbon>)}
-    {r.note ? <Ribbon>{r.note}</Ribbon> : null}
-    <Row><Pill flex label={tr('Outbound')} on={dir === 0} onPress={() => setDir(0)} /><Pill flex label={tr('Return')} on={dir === 1} onPress={() => setDir(1)} /></Row>
-    <Sec right={<Chip s={r.stopsStatus}>{r.stopsStatus === 'UNVERIFIED' ? tr('Order unverified') : tr('Unavailable')}</Chip>}>{tr('Stops')}</Sec>
-    <View>{stops.map((s, i) => { const key = /depot/i.test(s) || /ISBT/.test(s); return <Pressable key={s + i} accessibilityRole="button" accessibilityLabel={s} onPress={() => push({ name: 'stop', id: s })} style={{ paddingVertical: 9, paddingLeft: 40, minHeight: 52, justifyContent: 'center' }}>
-      {i < stops.length - 1 && <View style={{ position: 'absolute', left: 11, top: 30, bottom: -22, width: 2, backgroundColor: C.chip }} />}
-      <View style={{ position: 'absolute', left: 4, top: 13, width: 16, height: 16, borderRadius: 8, borderWidth: 3, borderColor: key ? C.amber : C.ink, backgroundColor: key ? C.amber : '#fff' }} />
-      <T w="bold">{s}</T><Muted>{i === 0 ? 'Start' : i === stops.length - 1 ? 'End' : ''}</Muted></Pressable> })}</View>
-    <Btn alt label={tr('Map view')} onPress={() => push({ name: 'routemap', id: r.id })} icon={<MapIcon size={18} color={C.ink} />} />
-    {d && <Card style={{ padding: 12 }} onPress={() => push({ name: 'depot', id: d.id })}><Row style={{ gap: 12 }}><Thumb img={d.img} /><View style={{ flex: 1 }}><Label>{tr('Depot')}</Label><T w="bold">{nm(d, lang)}</T><Muted>{linkLabel(r, tr)}</Muted></View><Chev /></Row></Card>}
-  </HeroPage>
+  const term = q.trim().toLowerCase(); const shown = term ? stops.map((s, i) => ({ s, i })).filter(x => x.s.toLowerCase().includes(term)) : (all || n <= 7 ? stops.map((s, i) => ({ s, i })) : [0, 1, 2, 3, 4].map(i => ({ s: stops[i], i })).concat([{ s: stops[n - 1], i: n - 1 }]))
+  const share = () => Share.share({ message: `${tr('Bus')} ${r.id}: ${r.from} ⇄ ${r.to}` }).catch(() => {})
+  const stat = (label: string, value: string, blue?: boolean) => <View style={{ flex: 1, gap: 4 }}><Muted size={12.5}>{label}</Muted><T w={value === tr('Data not available') ? 'semi' : 'bold'} size={value === tr('Data not available') ? 14 : 19} color={blue ? C.blue : value === tr('Data not available') ? C.ink2 : C.ink} lines={2}>{value}</T></View>
+  return <View style={{ flex: 1 }}><ScrollView contentContainerStyle={{ paddingBottom: 130 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+    <View style={{ paddingTop: ins.top + 8, paddingHorizontal: 16, gap: 16 }}>
+      <Row style={{ gap: 10 }}><IconBtn label={tr('Back')} onPress={pop} icon={<ArrowLeft size={20} color={C.ink} />} />
+        <View style={{ flex: 1 }}><T w="bold" size={18} lines={1}>{tr('Route Details')}</T><Muted size={13}>{`${r.from} – ${r.to}`}</Muted></View>
+        <SaveBtn kind="route" id={r.id} /><IconBtn label={tr('Share')} onPress={share} icon={<Share2 size={19} color={C.ink} />} /></Row>
+      <Card style={{ padding: 14, gap: 14, borderRadius: 30 }}>
+        <HeroCard kind="route" eyebrow={tr('Bus route')} title={`${r.from} ⇄ ${r.to}`} top={<><HeroPill><T w="bold" size={16} color="#1D5FEA">{r.id}</T></HeroPill><HeroPill tone="glass">{r.operator}</HeroPill></>} topRight={live?.status === 'LIVE' ? <HeroPill tone="glass" dot="#3DDC97">{tr('Live')}</HeroPill> : <HeroPill tone="glass">{tr('Schedule only')}</HeroPill>} bottomRight={r.headway ? <HeroPill>{r.headway.replace(/^about every /i, 'Every ')}</HeroPill> : r.first ? <HeroPill>{`${tr('First')} ${r.first}`}</HeroPill> : undefined} />
+        {via.length ? <Row style={{ flexWrap: 'wrap', gap: 8 }}>{via.map(v => <Tag key={v}>{`${tr('Via')} ${v}`}</Tag>)}</Row> : null}
+        <View style={{ height: 1, backgroundColor: C.chip }} />
+        <Row style={{ alignItems: 'flex-start', gap: 12 }}>{stat(tr('Total stops'), `${n} ${tr('stops')}`)}{stat(tr('Distance'), tr('Data not available'))}{stat(tr('Frequency'), r.headway ? r.headway.replace(/^about every /i, '') : tr('Data not available'), !!r.headway)}</Row>
+        <View style={{ flexDirection: 'row', backgroundColor: C.soft, borderRadius: 99, padding: 4 }}>{[r.to, r.from].map((t, i) => <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: dir === i }} onPress={() => { setDir(i); setAll(false) }} style={{ flex: 1, minHeight: 46, borderRadius: 99, alignItems: 'center', justifyContent: 'center', backgroundColor: dir === i ? '#fff' : 'transparent', paddingHorizontal: 8 }}><T w="semi" size={14} color={dir === i ? C.blue : C.ink2} lines={1}>{`${tr('To')} ${t}`}</T></Pressable>)}</View>
+      </Card>
+      {live && (live.status === 'LIVE'
+        ? <Ribbon live><T size={13.5} color={C.liveInk}><T w="bold" size={13.5} color={C.liveInk}>{live.count === 0 ? tr('No buses on this route are reporting right now') : `${live.count} ${tr('buses reporting live now')}`}</T>{live.feedAgeS != null ? ` · ${tr('updated')} ${live.feedAgeS}s ${tr('ago')}` : ''}</T></Ribbon>
+        : null)}
+      {r.note ? <Ribbon>{r.note}</Ribbon> : null}
+
+      <View style={{ marginTop: 6 }}><Row style={{ justifyContent: 'space-between', alignItems: 'center' }}><T w="bold" size={21}>{tr('Stops & Timeline')}</T>{live?.status === 'LIVE' ? <Chip s="LIVE">{tr('Live Tracking')}</Chip> : <Chip s={r.stopsStatus}>{r.stopsStatus === 'UNVERIFIED' ? tr('Order unverified') : tr('Unavailable')}</Chip>}</Row>
+        <Muted>{`${n} ${tr('stops towards')} ${dest}`}</Muted></View>
+      <Row style={{ backgroundColor: '#fff', borderRadius: 99, borderWidth: 1, borderColor: C.chip, paddingHorizontal: 16, height: 52, gap: 10 }}><Search size={19} color={C.ink2} /><TextInput value={q} onChangeText={setQ} placeholder={`${tr('Find stop on Route')} ${r.id}…`} placeholderTextColor={C.ink2} accessibilityLabel={tr('Find stop')} style={{ flex: 1, fontSize: 15, color: C.ink }} />{q ? <Pressable accessibilityLabel={tr('Clear')} onPress={() => setQ('')} hitSlop={8}><X size={18} color={C.ink2} /></Pressable> : null}</Row>
+      <Card style={{ padding: 16, borderRadius: 28 }}>
+        {shown.length === 0 ? <Muted>{tr('No stop matches that name.')}</Muted> : shown.map((x, k) => { const first = x.i === 0, last = x.i === n - 1, end = first || last
+          return <View key={x.s + x.i}>
+            <Pressable accessibilityRole="button" accessibilityLabel={x.s} onPress={() => push({ name: 'stop', id: x.s })} style={{ flexDirection: 'row', gap: 14, minHeight: 64, paddingVertical: 8 }}>
+              <View style={{ width: 28, alignItems: 'center' }}>
+                {k > 0 && <View style={{ position: 'absolute', top: 0, height: 14, width: 2, backgroundColor: C.chip }} />}
+                {k < shown.length - 1 && <View style={{ position: 'absolute', top: 30, bottom: -16, width: 2, backgroundColor: C.chip }} />}
+                <View style={{ marginTop: 6, width: end ? 28 : 14, height: end ? 28 : 14, borderRadius: 14, backgroundColor: end ? '#1D5FEA' : '#C3C9D6', alignItems: 'center', justifyContent: 'center', ...(end ? {} : { marginTop: 13 }) }}>{first ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#fff' }} /> : last ? <Flag size={14} color="#fff" /> : null}</View></View>
+              <View style={{ flex: 1, justifyContent: 'center' }}><Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: 8 }}><T w={end ? 'bold' : 'semi'} size={16} lines={2} style={{ flex: 1 }}>{x.s}</T>{end ? <View style={{ backgroundColor: '#E8F0FE', borderRadius: 99, paddingHorizontal: 12, paddingVertical: 5 }}><T w="semi" size={12.5} color="#1D5FEA">{tr(first ? 'Origin' : 'Destination')}</T></View> : null}</Row></View></Pressable>
+            {!term && !all && n > 7 && x.i === 4 ? <Pressable accessibilityRole="button" onPress={() => setAll(true)} style={{ marginLeft: 42, marginVertical: 6, minHeight: 48, borderRadius: 99, backgroundColor: '#EEF3FF', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 }}><ChevronsUpDown size={17} color="#1D5FEA" /><T w="semi" size={15} color="#1D5FEA">{`${tr('View all')} ${n} ${tr('stops')}`}</T></Pressable> : null}
+          </View> })}
+        {all && !term && n > 7 ? <Pressable accessibilityRole="button" onPress={() => setAll(false)} style={{ marginTop: 6, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><T w="semi" size={14} color="#1D5FEA">{tr('Show fewer stops')}</T></Pressable> : null}
+      </Card>
+
+      <Card style={{ padding: 18, gap: 14, borderRadius: 28 }}>
+        <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}><T w="bold" size={19}>{tr('Operating Hours & Frequency')}</T><Chip s={r.timesStatus} /></Row>
+        <Row style={{ gap: 12, alignItems: 'stretch' }}>
+          <Soft style={{ flex: 1, gap: 6 }}><Muted size={12.5}>{tr('Operating hours')}</Muted><T w="bold" size={16}>{r.first ? `${r.first}${r.last ? ` – ${r.last}` : ''}` : tr('Data not available')}</T></Soft>
+          <Soft style={{ flex: 1, gap: 6 }}><Muted size={12.5}>{tr('Headway')}</Muted><T w="bold" size={16}>{r.headway ? r.headway.replace(/^about every /i, 'Every ') : tr('Data not available')}</T></Soft></Row>
+        <Pressable accessibilityRole="button" onPress={() => push({ name: 'bus', id: r.id })} style={{ minHeight: 52, borderRadius: 99, backgroundColor: '#EEF3FF', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 }}><T w="semi" size={15.5} color="#1D5FEA">{tr('View full timetable')}</T><ArrowRight size={18} color="#1D5FEA" /></Pressable></Card>
+      {d && <Card style={{ padding: 12 }} onPress={() => push({ name: 'depot', id: d.id })}><Row style={{ gap: 12 }}><Thumb img={d.img} /><View style={{ flex: 1 }}><Label>{tr('Depot')}</Label><T w="bold">{nm(d, lang)}</T><Muted>{linkLabel(r, tr)}</Muted></View><Chev /></Row></Card>}
+      <Muted size={12.5} style={{ textAlign: 'center', paddingHorizontal: 12 }}>{`${tr('Data sourced from')} ${SOURCE[r.operator] ?? r.operator}`}</Muted>
+    </View></ScrollView></View>
 }
 export function RouteMap({ id }: { id: string }) {
   const { push } = useNav(); const { tr } = useS(); const r = routeById(id)!; const n = r.stops.length; const H = 90 + n * 70
