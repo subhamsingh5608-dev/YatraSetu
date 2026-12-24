@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as Location from 'expo-location'
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg'
-import { ArrowLeft, ArrowRight, Building2, Bus, ChevronsUpDown, Search, Share2, Camera, Clock, Compass, Flag, Image as ImageIcon, Languages, MapPin, Navigation, Sparkles, X } from 'lucide-react-native'
+import { Ticket, ArrowLeft, ArrowRight, Building2, Bus, ChevronsUpDown, Search, Share2, Camera, Clock, Compass, Flag, Image as ImageIcon, Languages, MapPin, Navigation, Sparkles, X } from 'lucide-react-native'
 import { DATA, depotById, liveFor, outstationFor, routeById, stopImg, stopRoutes, type Live, type OutDep, type OutResult } from '../../shared/core'
 import { AppBar, Board, Btn, Card, Chev, Chip, IconBtn, Label, Muted, Pill, Pills, Ribbon, RouteRow, SaveBtn, Sec, SheetTitle, Soft, Tag, Thumb, T, H1, Row, WPill, ImgCard, linkLabel } from './ui'
 import { imgSrc } from './images'
@@ -127,6 +127,7 @@ export function Aligarh() {
   const dur = (x: OutDep) => (x.durationMin != null && !x.suspect ? ` · ${Math.floor(x.durationMin / 60)}h ${x.durationMin % 60}m` : '')
   return <View style={{ flex: 1 }}><AppBar title={tr('Noida → Aligarh')} /><Page top={false}>
     <Ribbon><T size={13.5} color={C.amberInk}><T w="bold" size={13.5} color={C.amberInk}>{tr('Unofficial timetable.')} </T>{tr('Rebuilt by reclaim.city from UPSRTC route data. Confirm with the depot before you travel.')}</T></Ribbon>
+    <Btn label={tr('Book a seat (demo)')} onPress={() => push({ name: 'book', id: 'out:noida:aligarh' })} icon={<Ticket size={18} color="#fff" />} />
     {res === undefined && <Soft><T color={C.ink2}>…</T></Soft>}
     {res === null && <Card><T w="bold">{tr('Departures need the API.')}</T><Muted>{tr('Connect the app to the server to see every Noida to Aligarh departure.')}</Muted></Card>}
     {res && first && <ImgCard img="station-blue" height={170} label={`${first.time}`} top={<WPill icon={<Sparkles size={14} color={C.ink} />}>{fromNow ? tr('Next bus') : tr('Earliest bus')}</WPill>}><T w="bold" size={21} color="#fff" h>{`${first.time} · ${tr('Bus')} ${first.route}`}</T><T color="rgba(255,255,255,0.9)">{title(first.boardAt) + dur(first)}</T></ImgCard>}

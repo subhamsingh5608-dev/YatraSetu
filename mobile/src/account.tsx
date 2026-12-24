@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View, Linking } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as Location from 'expo-location'
-import { Bell, Bus, ChevronRight, HelpCircle, Info, LogIn, LogOut, Mail, MapPin, MessageSquare, Pencil, Shield, Smartphone, Type, User as UserIcon, X, Languages } from 'lucide-react-native'
+import { Ticket, Bell, Bus, ChevronRight, HelpCircle, Info, LogIn, LogOut, Mail, MapPin, MessageSquare, Pencil, Shield, Smartphone, Type, User as UserIcon, X, Languages } from 'lucide-react-native'
 import { Btn, Card, Muted, Pill, Row, SheetTitle, Soft, T, Tag, H1, Label } from './ui'
 import { LocationPill, Page } from './parts'
 import { Report } from './screens'
@@ -122,6 +122,7 @@ export function Profile() {
 
     <Label>{tr('Support & information')}</Label>
     <Card style={{ paddingVertical: 4 }}>
+      <SettingRow icon={<Ticket size={19} color={C.ink} />} title={tr('My bookings')} sub={tr('Demo bookings and tickets')} onPress={() => push({ name: 'bookings' })} />
       <SettingRow icon={<HelpCircle size={19} color={C.ink} />} title={tr('Help & Support')} sub={tr('Guides and commuter assistance')} onPress={() => soon('Help & Support')} />
       <SettingRow icon={<MessageSquare size={19} color={C.ink} />} title={tr('Send Feedback')} sub={tr('Report an issue or suggest improvements')} onPress={() => openSheet(<Report what="App feedback" />)} />
       <SettingRow icon={<Shield size={19} color={C.ink} />} title={tr('Privacy & Security')} sub={tr('Data handling and security')} onPress={() => soon('Privacy & Security')} />

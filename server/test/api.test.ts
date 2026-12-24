@@ -150,3 +150,34 @@ test('media: upload, privacy until approved, moderation, report', async () => {
   assert.equal((await api().delete(`/media/${id}`).set('Authorization', A)).status, 400)   // approved
   delete process.env.ADMIN_TOKEN; assert.equal((await api().get('/admin/media')).status, 503)
 })
+
+/* ---------- booking (demo provider) ---------- */
+test('booking: trips, seats, create, conflict, retry-safe, cancel, privacy, city ticket', async () => {
+  const { resetRateLimit } = await import('../src/accounts'); resetRateLimit()
+  const tomorrow = new Date(Date.now() + 5.5 * 3600e3 + 86400e3).toISOString().slice(0, 10)
+  const tok = (await api().post('/auth/login').send({ email: 'asha@example.com', password: 'correct horse' })).body.token, A = `Bearer ${tok}`
+  const other = (await api().post('/auth/login').send({ email: 'other@example.com', password: 'another pass' })).body.token, B = `Bearer ${other}`
+  const tr = (await api().get(`/booking/trips?from=noida&to=aligarh&date=${tomorrow}`).expect(200)).body
+  assert.equal(tr.demo, true); assert.match(tr.notice, /Not a valid ticket/); assert.ok(tr.trips.length >= 2)
+  assert.ok(!tr.trips.some((t: any) => t.durationMin === 540), 'suspect 9h run is not bookable')
+  await api().get('/booking/trips?date=2020-01-01').expect(400)
+  const t = tr.trips[0]; const seats = (await api().get('/booking/seats').query({ tripKey: t.tripKey }).expect(200)).body
+  const free = ['1A', '1B', '1C', '1D', '2A', '2B', '2C', '2D', '3A', '3B', '3C', '3D', '4A', '4B', '4C', '4D'].filter(s => !seats.taken.includes(s)); assert.ok(free.length >= 3)
+  const body = { kind: 'outstation', tripKey: t.tripKey, seats: [free[0]], passengers: [{ name: 'Asha K', age: 31, gender: 'F' }], payMethod: 'upi', clientRef: 'r1' }
+  await api().post('/booking').send(body).expect(401)
+  await api().post('/booking').set('Authorization', A).send({ ...body, payMethod: 'cash' }).expect(400)
+  await api().post('/booking').set('Authorization', A).send({ ...body, passengers: [{ name: 'A', age: 31 }] }).expect(400)
+  const ok = (await api().post('/booking').set('Authorization', A).send(body).expect(201)).body
+  assert.match(ok.ref, /^YS[0-9A-F]{10}$/); assert.equal(ok.demo, true); assert.equal(ok.amountPaise, t.farePaise); assert.equal(ok.status, 'confirmed')
+  assert.equal((await api().post('/booking').set('Authorization', A).send(body).expect(201)).body.ref, ok.ref)                        // same clientRef: no double booking
+  await api().post('/booking').set('Authorization', B).send({ ...body, clientRef: 'r2' }).expect(409)                                // seat already booked
+  assert.ok((await api().get('/booking/seats').query({ tripKey: t.tripKey })).body.taken.includes(free[0]))
+  assert.equal((await api().get('/booking').set('Authorization', A)).body.bookings.length, 1); assert.equal((await api().get('/booking').set('Authorization', B)).body.bookings.length, 0)
+  await api().get(`/booking/${ok.ref}`).set('Authorization', B).expect(404)
+  const c = (await api().post('/booking/' + ok.ref + '/cancel').set('Authorization', A).expect(200)).body; assert.equal(c.status, 'cancelled')
+  await api().post('/booking').set('Authorization', B).send({ ...body, clientRef: 'r3' }).expect(201)                                // seat released
+  const city = (await api().post('/booking').set('Authorization', A).send({ kind: 'city', payMethod: 'upi', clientRef: 'c1', city: { route: '73', from: 'Tilak Nagar', to: 'ITO', stops: 6, count: 2, ac: false } }).expect(201)).body
+  assert.equal(city.kind, 'city'); assert.equal(city.amountPaise, 2 * 10 * 100)
+  await api().post('/booking/' + city.ref + '/cancel').set('Authorization', A).expect(400)
+  await api().post('/booking').set('Authorization', A).send({ kind: 'city', payMethod: 'upi', city: { route: '73', from: 'X', to: 'X', stops: 1, count: 1 } }).expect(400)
+})

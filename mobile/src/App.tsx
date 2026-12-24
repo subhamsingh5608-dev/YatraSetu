@@ -13,6 +13,7 @@ import { About, Aligarh, Onboarding, RouteDetail, RouteMap, Saved, StopDetail } 
 import { BusScreen, DepotDetail, Depots, Explore, Home, NearbyStops, RoutesList, SearchScreen } from './screens2'
 import { SheetHost, T } from './ui'
 import { MediaGallery, MediaStore, UploadFlow } from './media'
+import { BookTrips, BookingStore, CityTicket, MyBookings, Passengers, Pay, SeatPicker, TicketScreen } from './booking'
 import { AppHeader, AuthModal, Profile } from './account'
 import { HeaderOn } from './parts'
 import { C, SH2 } from './theme'
@@ -36,6 +37,13 @@ function render(e: Entry) {
     case 'about': return <About />
     case 'media': return <MediaGallery keyId={e.id!} />
     case 'upload': return <UploadFlow keyId={e.id!} />
+    case 'book': return <BookTrips id={e.id} />
+    case 'seats': return <SeatPicker id={e.id!} />
+    case 'passengers': return <Passengers id={e.id!} />
+    case 'pay': return <Pay id={e.id!} />
+    case 'ticket': return <TicketScreen id={e.id!} />
+    case 'bookings': return <MyBookings />
+    case 'cityticket': return <CityTicket id={e.id!} />
     case 'nearby': return <NearbyStops />
     case 'routes': return <RoutesList id={e.id ?? 'all'} />
   }
@@ -64,5 +72,5 @@ export default function App() {
   const [fonts] = useFonts({ InstrumentSans_400Regular, InstrumentSans_500Medium, InstrumentSans_600SemiBold, InstrumentSans_700Bold }); const [ready, setReady] = useState(false)
   useEffect(() => { loadRemote().finally(() => setReady(true)) }, [])   // API, then saved copy, then bundled sample
   if (!fonts || !ready) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg }}><ActivityIndicator color={C.ink} /></View>
-  return <SafeAreaProvider><Store><MediaStore><Nav><StatusBar style="dark" /><Shell /></Nav></MediaStore></Store></SafeAreaProvider>
+  return <SafeAreaProvider><Store><MediaStore><BookingStore><Nav><StatusBar style="dark" /><Shell /></Nav></BookingStore></MediaStore></Store></SafeAreaProvider>
 }

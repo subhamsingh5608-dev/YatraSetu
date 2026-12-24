@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Pressable, ScrollView, TextInput, View } from 'react-native'
 import * as Location from 'expo-location'
-import { ArrowUpDown, Clock, Heart, History, Navigation, Search as SearchIcon, SlidersHorizontal, Sparkles, X, Snowflake, Accessibility, ArrowDownToLine, Info } from 'lucide-react-native'
+import { Ticket, ArrowUpDown, Clock, Heart, History, Navigation, Search as SearchIcon, SlidersHorizontal, Sparkles, X, Snowflake, Accessibility, ArrowDownToLine, Info } from 'lucide-react-native'
 import { ALERTS, ALIGARH_SOURCES, CENTRAL, DATA, DEPOTS, ROUTES, STOPS, depotById, depotsNear, liveFor, nearbyStops, popularRoutes, routeById, search, type Live, type NearStop, type Route } from '../../shared/core'
 import { AppBar, Btn, CallBtn, Card, Chev, Chip, DepotCard, IconBtn, Label, Muted, Pill, Pills, Ribbon, Search, SheetTitle, Soft, Tag, Thumb, T, H1, Row, WPill, ImgCard, linkLabel, Illustrative } from './ui'
 import { Block, DepotRow, ExpandText, HScroll, KindIcon, LocationPill, MapCard, Page, RouteTile, StopRow, Unavail, ViewAll, kindLabel, mapsDirections, useAnchor, type Kind } from './parts'
@@ -209,6 +209,8 @@ export function BusScreen({ id }: { id: string }) {
     <Block title={tr('Service information')}><Card style={{ gap: 14 }}>
       <Row style={{ alignItems: 'flex-start', gap: 14 }}><Cell k={tr('Operator')} v={r.operator} /><Cell k={tr('Vehicle')} /></Row>
       <Row style={{ alignItems: 'flex-start', gap: 14 }}><Cell k={tr('Accessibility')} soon /><Cell k={tr('Ticketing')} /></Row></Card></Block>
+
+    {r.operator !== 'UPSRTC' ? <Btn label={tr('Buy a city ticket (demo)')} onPress={() => push({ name: 'cityticket', id: r.id })} icon={<Ticket size={18} color="#fff" />} /> : <Btn label={tr('Book a seat (demo)')} onPress={() => push({ name: 'book', id: 'out:noida:aligarh' })} icon={<Ticket size={18} color="#fff" />} />}
 
     <MediaSection entity={`bus:${r.id}`} reportLabel={tr('Report a problem with this bus')} onReport={() => openSheet(<Report what={`Bus ${r.id}`} />)} />
 

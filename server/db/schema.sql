@@ -63,3 +63,14 @@ CREATE TABLE IF NOT EXISTS media (
 CREATE INDEX IF NOT EXISTS media_entity ON media (entity, status);
 CREATE TABLE IF NOT EXISTS media_reports (
   id serial PRIMARY KEY, media_id int NOT NULL REFERENCES media(id) ON DELETE CASCADE, user_id int REFERENCES users(id), reason text NOT NULL, details text, created_at timestamptz NOT NULL DEFAULT now());
+
+-- Bookings (demo provider until an operator or aggregator agreement exists)
+CREATE TABLE IF NOT EXISTS bookings (
+  id serial PRIMARY KEY, ref text UNIQUE NOT NULL, user_id int NOT NULL REFERENCES users(id), client_ref text,
+  kind text NOT NULL CHECK (kind IN ('outstation','city')), trip_key text NOT NULL, title text NOT NULL, origin text NOT NULL, destination text NOT NULL,
+  travel_date date NOT NULL, depart_s int, seats text[] NOT NULL DEFAULT '{}', passengers jsonb NOT NULL, amount_paise int NOT NULL,
+  pay_method text NOT NULL CHECK (pay_method IN ('upi','card','netbanking')), demo boolean NOT NULL DEFAULT true,
+  status text NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed','cancelled')), created_at timestamptz NOT NULL DEFAULT now(), cancelled_at timestamptz,
+  UNIQUE (user_id, client_ref));
+CREATE INDEX IF NOT EXISTS bookings_trip ON bookings (trip_key) WHERE status='confirmed';
+CREATE TABLE IF NOT EXISTS booked_seats (trip_key text NOT NULL, seat text NOT NULL, booking_id int NOT NULL REFERENCES bookings(id) ON DELETE CASCADE, PRIMARY KEY (trip_key, seat));
