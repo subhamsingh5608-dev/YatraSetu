@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Pressable, ScrollView, TextInput, View } from 'react-native'
 import * as Location from 'expo-location'
-import { ArrowUpDown, Camera, Clock, Heart, History, Navigation, Search as SearchIcon, SlidersHorizontal, Sparkles, X, Snowflake, Accessibility, ArrowDownToLine, Info } from 'lucide-react-native'
+import { ArrowUpDown, Clock, Heart, History, Navigation, Search as SearchIcon, SlidersHorizontal, Sparkles, X, Snowflake, Accessibility, ArrowDownToLine, Info } from 'lucide-react-native'
 import { ALERTS, ALIGARH_SOURCES, CENTRAL, DATA, DEPOTS, ROUTES, STOPS, depotById, depotsNear, liveFor, nearbyStops, popularRoutes, routeById, search, type Live, type NearStop, type Route } from '../../shared/core'
 import { AppBar, Btn, CallBtn, Card, Chev, Chip, DepotCard, IconBtn, Label, Muted, Pill, Pills, Ribbon, Search, SheetTitle, Soft, Tag, Thumb, T, H1, Row, WPill, ImgCard, linkLabel, Illustrative } from './ui'
 import { Block, DepotRow, ExpandText, HScroll, KindIcon, LocationPill, MapCard, Page, RouteTile, StopRow, Unavail, ViewAll, kindLabel, mapsDirections, useAnchor, type Kind } from './parts'
 import { Report } from './screens'
 import { BUS_KIND_LABEL, HeroCard, HeroPill, HeroShell } from './art'
+import { MediaSection } from './media'
 import { useS, nm } from './store'
 import { useNav } from './nav'
 import { C } from './theme'
@@ -135,7 +136,7 @@ export function Depots() {
 
 /* ---------------- Depot detail ---------------- */
 export function DepotDetail({ id }: { id: string }) {
-  const { push, openSheet } = useNav(); const { tr, lang, isSaved, toggleSaved, requireAuth } = useS(); const d = depotById(id)!; const rs = ROUTES.filter(r => r.depotId === d.id); const saved = isSaved({ kind: 'depot', id: d.id })
+  const { push, openSheet } = useNav(); const { tr, lang, isSaved, toggleSaved } = useS(); const d = depotById(id)!; const rs = ROUTES.filter(r => r.depotId === d.id); const saved = isSaved({ kind: 'depot', id: d.id })
   const about = `${nm(d, lang)} is a ${d.operator} bus depot in the ${d.zone.toLowerCase()} zone of the region (${d.address}). ${rs.length ? `${rs.length} ${rs.length === 1 ? 'route calls' : 'routes call'} at this depot in our data.` : 'No routes are linked to it in our data yet.'} ${d.note ?? ''} The operator has not published which buses are allotted to each depot, so route lists here are marked as unconfirmed until they are verified.`
   return <View style={{ flex: 1 }}><AppBar title={tr('Depot details')} /><Page top={false}>
     <View style={{ height: 190, borderRadius: 28, overflow: 'hidden' }}><Thumb img={d.img} size={190} r={0} fill /><View style={{ position: 'absolute', right: 10, bottom: 10 }}><Illustrative /></View></View>
@@ -160,11 +161,7 @@ export function DepotDetail({ id }: { id: string }) {
     <Block title={tr('Associated buses')}><Unavail soon text="Individual bus numbers and types need the operator’s fleet data, which is not published yet." /></Block>
     <Block title={tr('Depot facilities')}><Unavail soon text="Helpdesk, shelter, EV charging and accessibility details for this depot will appear once verified." /></Block>
 
-    <Block title={tr('Photos & videos')} right={<ViewAll onPress={() => push({ name: 'media', id: `depot:${d.id}` })} />}>
-      <HScroll>{[d.img, ...d.gallery].map(g => <Pressable key={g} accessibilityRole="button" accessibilityLabel={tr('Open gallery')} onPress={() => push({ name: 'media', id: `depot:${d.id}` })}><Thumb img={g} size={150} r={22} /></Pressable>)}</HScroll>
-      <Row style={{ justifyContent: 'space-between' }}><Illustrative /><Muted>{tr('Videos: Coming Soon')}</Muted></Row>
-      <Btn alt label={tr('Share photos or videos')} onPress={() => requireAuth(() => push({ name: 'upload', id: `depot:${d.id}` }))} icon={<Camera size={18} color={C.ink} />} />
-      <T w="semi" size={13.5} color={C.blue} style={{ textAlign: 'center' }} onPress={() => openSheet(<Report what={`Depot: ${d.name}`} />)}>{tr('Report a problem with this depot')}</T></Block>
+    <MediaSection entity={`depot:${d.id}`} reportLabel={tr('Report a problem with this depot')} onReport={() => openSheet(<Report what={`Depot: ${d.name}`} />)} />
 
     <Block title={tr('Public contact & support')}>
       {d.phones.map(p => <Card key={p.number} style={{ gap: 10 }}><Row style={{ justifyContent: 'space-between' }}><T w="semi" style={{ flex: 1 }}>{tr(p.label)}</T><Chip s={p.status} /></Row><CallBtn n={p.number} label={`${p.status === 'UNVERIFIED' ? tr('Unconfirmed · ') : ''}${p.number}`} /></Card>)}
@@ -212,6 +209,8 @@ export function BusScreen({ id }: { id: string }) {
     <Block title={tr('Service information')}><Card style={{ gap: 14 }}>
       <Row style={{ alignItems: 'flex-start', gap: 14 }}><Cell k={tr('Operator')} v={r.operator} /><Cell k={tr('Vehicle')} /></Row>
       <Row style={{ alignItems: 'flex-start', gap: 14 }}><Cell k={tr('Accessibility')} soon /><Cell k={tr('Ticketing')} /></Row></Card></Block>
+
+    <MediaSection entity={`bus:${r.id}`} reportLabel={tr('Report a problem with this bus')} onReport={() => openSheet(<Report what={`Bus ${r.id}`} />)} />
 
     <Block title={tr('Related depot')}>{d ? <Card style={{ padding: 12 }} onPress={() => push({ name: 'depot', id: d.id })} label={d.name}><Row style={{ gap: 12 }}><Thumb img={d.img} size={64} r={18} /><View style={{ flex: 1 }}><T w="bold">{d.name}</T><Muted>{linkLabel(r, tr)}</Muted></View><T w="semi" size={14} color={C.blue}>{tr('View depot')}</T></Row></Card> : <Unavail text="This route is not linked to a depot yet." />}</Block>
 

@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AlertTriangle, Camera, Check, ChevronLeft, ChevronRight, Clock, Film, Flag, ImagePlus, Play, RefreshCw, ShieldCheck, Upload, X } from 'lucide-react-native'
 import { DEPOTS, depotById, routeById, stopImg } from '../../shared/core'
 import { AppBar, Btn, Card, Chip, Label, Muted, Pill, Row, Soft, T } from './ui'
-import { Page, Unavail } from './parts'
+import { Block, HScroll, Page, Unavail, ViewAll } from './parts'
 import { imgSrc } from './images'
 import { useNav } from './nav'
 import { useS } from './store'
@@ -196,4 +196,19 @@ export function UploadFlow({ keyId: initial }: { keyId: string }) {
     <View style={{ gap: 6 }}><Label>{tr('Descriptive note')}</Label><TextInput value={note} onChangeText={t => setNote(t.slice(0, 200))} multiline placeholder={tr('Tell commuters what they are seeing (optional)')} placeholderTextColor={C.ink2} accessibilityLabel={tr('Descriptive note')} style={{ backgroundColor: C.chip, borderRadius: 16, padding: 14, minHeight: 90, color: C.ink, fontSize: 15, textAlignVertical: 'top' }} /></View>
     <Muted size={12.5}>{tr('Only upload media you have permission to share. Blur number plates and faces. Submissions are reviewed before appearing publicly.')}</Muted>
     <Row><View style={{ flex: 1 }}><Btn alt label={tr('Cancel')} onPress={pop} /></View><View style={{ flex: 1.4 }}><Btn disabled={!picks.length || !where} label={tr('Review submission')} onPress={() => setStep('review')} /></View></Row></Page></View>
+}
+
+/** Photos & videos block shared by the depot, bus stop and bus detail screens: thumbnails, View all, share, report. */
+export function MediaSection({ entity, reportLabel, onReport }: { entity: string; reportLabel: string; onReport: () => void }) {
+  const { push } = useNav(); const { tr, requireAuth } = useS(); const { itemsFor, load } = useMedia(); useEffect(() => { load(entity) }, [entity, load])
+  const items = itemsFor(entity); const open = () => push({ name: 'media', id: entity }); const real = items.filter(i => !i.builtin).length
+  return <Block title={tr('Photos & videos')} right={<ViewAll onPress={open} />}>
+    {items.length ? <HScroll>{items.slice(0, 8).map(m => <Pressable key={m.id} accessibilityRole="button" accessibilityLabel={m.caption || tr('Open gallery')} onPress={open} style={{ width: 150, height: 150, borderRadius: 22, overflow: 'hidden', backgroundColor: C.chip }}>
+      <MediaImg uri={m.uri} style={{ width: 150, height: 150 }} />
+      {m.kind === 'video' ? <View style={{ position: 'absolute', right: 8, bottom: 8, width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' }}><Play size={14} color="#fff" /></View> : null}
+      {m.status !== 'approved' ? <View style={{ position: 'absolute', left: 8, top: 8, backgroundColor: '#FFF1E2', borderRadius: 99, paddingHorizontal: 9, paddingVertical: 4 }}><T w="semi" size={11.5} color={C.amberInk}>{tr(m.status === 'pending' ? 'Pending review' : 'Not approved')}</T></View> : null}</Pressable>)}</HScroll>
+      : <Soft><Muted>{tr('No photos yet. Be the first to share one.')}</Muted></Soft>}
+    <Row style={{ justifyContent: 'space-between' }}>{real === 0 && items.length ? <Muted size={12.5}>{tr('Illustrative photos')}</Muted> : <View />}<Muted size={12.5}>{tr('Videos: Coming Soon')}</Muted></Row>
+    <Btn alt label={tr('Share photos or videos')} onPress={() => requireAuth(() => push({ name: 'upload', id: entity }))} icon={<Camera size={18} color={C.ink} />} />
+    <T w="semi" size={13.5} color={C.blue} style={{ textAlign: 'center' }} onPress={onReport}>{reportLabel}</T></Block>
 }

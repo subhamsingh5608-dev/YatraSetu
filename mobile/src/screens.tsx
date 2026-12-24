@@ -9,6 +9,7 @@ import { DATA, depotById, liveFor, outstationFor, routeById, stopImg, stopRoutes
 import { AppBar, Board, Btn, Card, Chev, Chip, IconBtn, Label, Muted, Pill, Pills, Ribbon, RouteRow, SaveBtn, Sec, SheetTitle, Soft, Tag, Thumb, T, H1, Row, WPill, ImgCard, linkLabel } from './ui'
 import { imgSrc } from './images'
 import { HeroPage, Page } from './parts'
+import { MediaSection } from './media'
 import { HeroCard, HeroPill, HeroShell } from './art'
 import { useS, nm } from './store'
 import { useNav } from './nav'
@@ -98,15 +99,13 @@ export function RouteMap({ id }: { id: string }) {
 
 /* 8 Stop */
 export function StopDetail({ name }: { name: string }) {
-  const { openSheet, push } = useNav(); const { tr, requireAuth } = useS(); const rs = stopRoutes(name)
+  const { openSheet } = useNav(); const { tr } = useS(); const rs = stopRoutes(name)
   return <HeroPage hero={<HeroShell right={<SaveBtn kind="stop" id={name} />}><HeroCard kind="stop" title={name} subtitle={`${rs.length} ${tr(rs.length === 1 ? 'route stops here' : 'routes stop here')}`} note={tr('Illustrative artwork')} top={<HeroPill><Bus size={16} color="#1D5FEA" /> {tr('Bus stop')}</HeroPill>} topRight={<HeroPill tone="dark">{tr('No live feed')}</HeroPill>} bottomRight={<HeroPill>{`${rs.length} ${tr(rs.length === 1 ? 'route' : 'routes')}`}</HeroPill>} /></HeroShell>}>
     <View style={{ gap: 4 }}><Label>{tr('Bus stop')}</Label><H1 size={25}>{name}</H1><Row style={{ marginTop: 4 }}><Tag>{`${rs.length} ${tr(rs.length === 1 ? 'route' : 'routes')}`}</Tag><Tag>{tr('Photos are community shared')}</Tag></Row></View>
     <Soft><Row><Clock size={18} color={C.ink} /><T w="bold">{tr('Next buses')}</T><View style={{ flex: 1 }} /><Chip s="UNAVAILABLE">{tr('No live feed')}</Chip></Row><Muted style={{ marginTop: 8 }}>{tr('A countdown appears only when a real-time feed is active. Until then, see each route’s scheduled first and last bus.')}</Muted></Soft>
     <Sec right={<Tag>{String(rs.length)}</Tag>}>{tr('Routes passing')}</Sec>
     {rs.length ? rs.slice(0, 40).map(r => <RouteRow key={r.id} r={r} />) : <Soft><Muted>{tr('No routes loaded for this stop yet.')}</Muted></Soft>}
-    <Sec right={<T w="semi" size={14} color={C.blue} onPress={() => push({ name: 'media', id: `stop:${name}` })}>{tr('View all')}</T>}>{tr('Photos & videos')}</Sec>
-    <Row><Thumb img={stopImg(name)} size={110} r={20} /><View style={{ flex: 1, gap: 8 }}><Muted>{tr('See what it looks like in real life. Visited recently? Help fellow commuters.')}</Muted><Btn small alt label={tr('Share media')} onPress={() => requireAuth(() => push({ name: 'upload', id: `stop:${name}` }))} icon={<Camera size={16} color={C.ink} />} /></View></Row>
-    <Btn alt label={tr('Report a problem with this stop')} onPress={() => openSheet(<Report what={`Stop: ${name}`} />)} />
+    <MediaSection entity={`stop:${name}`} reportLabel={tr('Report a problem with this stop')} onReport={() => openSheet(<Report what={`Stop: ${name}`} />)} />
   </HeroPage>
 }
 
