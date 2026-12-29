@@ -1,3 +1,6 @@
+import path from 'node:path'
+/** Load server/.env (git-ignored) if present. Variables already set in the shell win. */
+try { process.loadEnvFile(path.join(__dirname, '../.env')) } catch { /* no .env file: use the shell environment */ }
 import { Injectable, Inject } from '@nestjs/common'
 import { Pool, type QueryResultRow } from 'pg'
 export const makePool = () => new Pool(process.env.DATABASE_URL ? { connectionString: process.env.DATABASE_URL } :
