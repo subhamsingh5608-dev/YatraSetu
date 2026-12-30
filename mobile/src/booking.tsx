@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react'
-import { Pressable, TextInput, View } from 'react-native'
-import { CheckCircle2, Minus, Plus, Ticket } from 'lucide-react-native'
+import { Pressable, ScrollView, TextInput, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Check, CheckCircle2, ChevronDown, Minus, Plus, Search, Ticket, X } from 'lucide-react-native'
 import { routeById } from '../../shared/core'
 import { AppBar, Btn, Card, Chip, Label, Muted, Pill, Ribbon, Row, Soft, T } from './ui'
 import { Page } from './parts'
@@ -161,23 +162,49 @@ export function MyBookings() {
   </Page></View>
 }
 
-/* 7. City bus ticket: pick boarding and destination stops on a route */
+/* 7. City bus ticket: pick boarding and drop-off stops from dropdowns, passengers and Continue stay pinned at the bottom */
+function StopPicker({ title: heading, stops, value, onPick }: { title: string; stops: { s: string; i: number }[]; value: number | null; onPick: (i: number) => void }) {
+  const { closeSheet } = useNav(); const { tr } = useS(); const [q, setQ] = useState(''); const term = q.trim().toLowerCase()
+  const list = term ? stops.filter(x => x.s.toLowerCase().includes(term)) : stops
+  return <View style={{ gap: 10 }}>
+    <T w="bold" size={20}>{heading}</T>
+    <Row style={{ backgroundColor: C.chip, borderRadius: 99, paddingHorizontal: 16, height: 48, gap: 10 }}><Search size={18} color={C.ink2} /><TextInput value={q} onChangeText={setQ} placeholder={tr('Search stops')} placeholderTextColor={C.ink2} accessibilityLabel={tr('Search stops')} style={{ flex: 1, fontSize: 15, color: C.ink }} />{q ? <Pressable accessibilityLabel={tr('Clear')} onPress={() => setQ('')} hitSlop={8}><X size={17} color={C.ink2} /></Pressable> : null}</Row>
+    {list.length === 0 ? <Muted>{tr('No stop matches that name.')}</Muted> : list.map(x => { const on = x.i === value
+      return <Pressable key={x.i} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => { onPick(x.i); closeSheet() }} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, borderRadius: 14, backgroundColor: on ? C.soft : 'transparent' }}>
+        <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: C.chip, alignItems: 'center', justifyContent: 'center' }}><T size={11.5} color={C.ink2}>{x.i + 1}</T></View>
+        <T w={on ? 'bold' : 'regular'} style={{ flex: 1 }}>{x.s}</T>{on ? <Check size={18} color={C.ink} /> : null}</Pressable> })}
+  </View>
+}
+const StopField = ({ label, value, placeholder, onPress, disabled }: { label: string; value: string | null; placeholder: string; onPress: () => void; disabled?: boolean }) => <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value ?? placeholder}`} disabled={disabled} onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1.5, borderColor: value ? C.ink : C.line, backgroundColor: disabled ? C.soft : '#fff', opacity: disabled ? 0.6 : 1 }}>
+  <View style={{ flex: 1, gap: 2 }}><Muted size={12}>{label}</Muted><T w={value ? 'semi' : 'regular'} color={value ? C.ink : C.ink2} lines={1}>{value ?? placeholder}</T></View><ChevronDown size={20} color={C.ink} /></Pressable>
+
 export function CityTicket({ id }: { id: string }) {
-  const { push } = useNav(); const { tr, requireAuth } = useS(); const { start } = useDraft(); const r = routeById(id)
+  const { push, openSheet } = useNav(); const { tr, requireAuth } = useS(); const { start } = useDraft(); const ins = useSafeAreaInsets(); const r = routeById(id)
   const [rev, setRev] = useState(false); const [a, setA] = useState<number | null>(null); const [b, setB] = useState<number | null>(null); const [count, setCount] = useState(1); const [ac, setAc] = useState(r?.busKind === 'ac' || r?.busKind === 'ev')
   if (!r) return null
-  const stops = rev ? [...r.stops].reverse() : r.stops; const stopsN = a != null && b != null ? b - a : 0; const fare = stopsN > 0 ? cityFare(stopsN, ac) * count : 0
-  const pick = (i: number) => { if (a == null || i <= a || b != null) { setA(i); setB(null) } else setB(i) }
-  return <View style={{ flex: 1 }}><AppBar title={`${tr('City ticket')} · ${tr('Bus')} ${r.id}`} /><Page top={false}>
-    <DemoBanner />
-    <Row><Pill flex label={`${r.from} →`} on={!rev} onPress={() => { setRev(false); setA(null); setB(null) }} /><Pill flex label={`${r.to} →`} on={rev} onPress={() => { setRev(true); setA(null); setB(null) }} /></Row>
-    <Label>{a == null ? tr('Choose your boarding stop') : b == null ? tr('Now choose where you get off') : tr('Tap a stop to change')}</Label>
-    <Card style={{ padding: 6 }}>{stops.map((s, i) => { const isA = i === a, isB = i === b, mid = a != null && b != null && i > a && i < b
-      return <Pressable key={s + i} accessibilityRole="button" accessibilityState={{ selected: isA || isB }} onPress={() => pick(i)} style={{ minHeight: 50, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, backgroundColor: isA || isB ? C.ink : mid ? C.soft : 'transparent' }}>
-        <T w={isA || isB ? 'bold' : 'regular'} color={isA || isB ? '#fff' : C.ink} style={{ flex: 1 }}>{s}</T>{isA ? <T size={12.5} color="#fff">{tr('Board')}</T> : isB ? <T size={12.5} color="#fff">{tr('Get off')}</T> : null}</Pressable> })}</Card>
-    <Row style={{ justifyContent: 'space-between' }}><T w="semi">{tr('Passengers')}</T><Row style={{ gap: 14 }}><Pressable accessibilityLabel={tr('Fewer')} onPress={() => setCount(c => Math.max(1, c - 1))} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Minus size={18} color={C.ink} /></Pressable><T w="bold" size={18}>{count}</T><Pressable accessibilityLabel={tr('More')} onPress={() => setCount(c => Math.min(6, c + 1))} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Plus size={18} color={C.ink} /></Pressable></Row></Row>
-    <Row><Pill flex label={tr('Non-AC bus')} on={!ac} onPress={() => setAc(false)} /><Pill flex label={tr('AC bus')} on={ac} onPress={() => setAc(true)} /></Row>
-    <Muted size={12.5}>{tr('We do not know if this exact bus is AC, so please choose. Fares are placeholders.')}</Muted>
-    <Btn disabled={!fare} label={fare ? `${tr('Continue')} · ₹${fare}` : tr('Choose both stops')} onPress={() => requireAuth(() => { start({ kind: 'city', date: istDay(0), city: { route: r.id, from: stops[a!], to: stops[b!], stops: stopsN, count, ac } }); push({ name: 'pay', id: r.id }) })} />
-  </Page></View>
+  const stops = rev ? [...r.stops].reverse() : r.stops; const all = stops.map((s, i) => ({ s, i })); const n = stops.length
+  const stopsN = a != null && b != null ? b - a : 0; const per = stopsN > 0 ? cityFare(stopsN, ac) : 0; const fare = per * count
+  const setDir = (v: boolean) => { setRev(v); setA(null); setB(null) }
+  const openFrom = () => openSheet(<StopPicker title={tr('Boarding stop')} stops={all.slice(0, n - 1)} value={a} onPick={i => { setA(i); if (b != null && b <= i) setB(null) }} />)
+  const openTo = () => openSheet(<StopPicker title={tr('Drop-off stop')} stops={all.filter(x => a != null && x.i > a)} value={b} onPick={setB} />)
+  const go = () => requireAuth(() => { start({ kind: 'city', date: istDay(0), city: { route: r.id, from: stops[a!], to: stops[b!], stops: stopsN, count, ac } }); push({ name: 'pay', id: r.id }) })
+  return <View style={{ flex: 1 }}><AppBar title={`${tr('City ticket')} · ${tr('Bus')} ${r.id}`} />
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: ins.bottom + 290, gap: 16 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <DemoBanner />
+      <View style={{ gap: 8 }}><Label>{tr('Direction')}</Label>
+        <Row><Pill flex label={tr('Outbound')} on={!rev} onPress={() => setDir(false)} /><Pill flex label={tr('Return')} on={rev} onPress={() => setDir(true)} /></Row>
+        <Muted size={13}>{`${stops[0]} → ${stops[n - 1]} · ${n} ${tr('stops')}`}</Muted></View>
+      <View style={{ gap: 10 }}><Label>{tr('Your journey')}</Label>
+        <StopField label={tr('Boarding stop')} value={a != null ? stops[a] : null} placeholder={tr('Select boarding stop')} onPress={openFrom} />
+        <StopField label={tr('Drop-off stop')} value={b != null ? stops[b] : null} placeholder={a == null ? tr('Choose boarding stop first') : tr('Select drop-off stop')} onPress={openTo} disabled={a == null} /></View>
+      <View style={{ gap: 8 }}><Label>{tr('Bus type')}</Label>
+        <Row><Pill flex label={tr('Non-AC bus')} on={!ac} onPress={() => setAc(false)} /><Pill flex label={tr('AC bus')} on={ac} onPress={() => setAc(true)} /></Row>
+        <Muted size={12.5}>{tr('We do not know if this exact bus is AC, so please choose. Fares are placeholders.')}</Muted></View>
+      {stopsN > 0 ? <Card style={{ gap: 6 }}><T w="bold">{tr('Fare summary')}</T><Row style={{ justifyContent: 'space-between' }}><Muted>{`${stopsN} ${tr('stops')} · ${ac ? tr('AC') : tr('Non-AC')}`}</Muted><T>{`₹${per} ${tr('per passenger')}`}</T></Row></Card> : null}
+    </ScrollView>
+    <View style={{ position: 'absolute', left: 12, right: 12, bottom: ins.bottom + 84, backgroundColor: '#fff', borderRadius: 26, padding: 14, gap: 12, borderWidth: 1, borderColor: C.line, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8 }}>
+      <Row style={{ justifyContent: 'space-between' }}><View><T w="semi">{tr('Passengers')}</T>{fare ? <Muted size={12.5}>{`${tr('Total')} ₹${fare}`}</Muted> : null}</View>
+        <Row style={{ gap: 14 }}><Pressable accessibilityRole="button" accessibilityLabel={tr('Fewer')} onPress={() => setCount(c => Math.max(1, c - 1))} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Minus size={18} color={C.ink} /></Pressable><T w="bold" size={18}>{count}</T><Pressable accessibilityRole="button" accessibilityLabel={tr('More')} onPress={() => setCount(c => Math.min(6, c + 1))} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Plus size={18} color={C.ink} /></Pressable></Row></Row>
+      <Btn disabled={!fare} label={fare ? `${tr('Continue')} · ₹${fare}` : a == null ? tr('Choose boarding stop') : tr('Choose drop-off stop')} onPress={go} /></View>
+  </View>
 }
