@@ -31,13 +31,13 @@ export function AppHeader() {
 }
 
 /* ---------- Sign-in. PROTOTYPE: accounts are not verified by any server yet. ---------- */
-const Field = ({ label, ...p }: { label: string } & React.ComponentProps<typeof TextInput>) => <View style={{ gap: 6 }}><Label>{label}</Label>
+export const Field = ({ label, ...p }: { label: string } & React.ComponentProps<typeof TextInput>) => <View style={{ gap: 6 }}><Label>{label}</Label>
   <TextInput accessibilityLabel={label} placeholderTextColor={C.ink2} autoCapitalize="none" {...p} style={{ backgroundColor: C.chip, borderRadius: 16, paddingHorizontal: 16, minHeight: 50, fontSize: 16, color: C.ink }} /></View>
 type Mode = 'choose' | 'email' | 'phone' | 'otp'
-export function AuthModal() {
-  const { authReq, closeAuth, signIn, tr } = useS(); const [mode, setMode] = useState<Mode>('choose'); const [create, setCreate] = useState(false)
+export function useAuthForm() {
+  const { signIn, tr } = useS(); const [mode, setMode] = useState<Mode>('choose'); const [create, setCreate] = useState(false)
   const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [phone, setPhone] = useState(''); const [otp, setOtp] = useState(''); const [err, setErr] = useState(''); const [note, setNote] = useState('')
-  const close = () => { closeAuth(); setMode('choose'); setErr(''); setNote(''); setPw(''); setOtp('') }
+  const reset = () => { setMode('choose'); setErr(''); setNote(''); setPw(''); setOtp('') }
   const done = (u: Omit<User, 'since'>) => { signIn({ ...u, since: new Date().toISOString() }); setMode('choose'); setPw(''); setOtp(''); setErr('') }
   const [busy, setBusy] = useState(false)
   const live = () => !!apiBase()
@@ -58,6 +58,11 @@ export function AuthModal() {
     if (!live()) { if (otp !== '123456') return setErr(tr('That code is not right. Use the demo code shown above.')); return done({ method: 'phone', phone, name: 'Commuter' }) }
     run(async () => fromServer(await call('/auth/phone/verify', { json: { phone, code: otp } })))
   }
+  return { mode, setMode, create, setCreate, name, setName, email, setEmail, pw, setPw, phone, setPhone, otp, setOtp, err, setErr, note, setNote, busy, live, submitEmail, sendOtp, verify, reset }
+}
+export function AuthModal() {
+  const { authReq, closeAuth, tr } = useS(); const f = useAuthForm(); const { mode, setMode, create, setCreate, name, setName, email, setEmail, pw, setPw, phone, setPhone, otp, setOtp, err, setErr, note, setNote, busy, live, submitEmail, sendOtp, verify } = f
+  const close = () => { closeAuth(); f.reset() }
   return <Modal visible={!!authReq} transparent animationType="slide" onRequestClose={close}>
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}><Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(14,14,16,0.5)' }]} onPress={close} accessibilityLabel="Close" />
       <ScrollView keyboardShouldPersistTaps="handled" bounces={false} style={{ flexGrow: 0, backgroundColor: '#fff', borderTopLeftRadius: 30, borderTopRightRadius: 30, maxHeight: '92%' }} contentContainerStyle={{ padding: 20, paddingBottom: 36, gap: 12 }}>

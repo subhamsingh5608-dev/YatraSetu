@@ -12,6 +12,7 @@ import { Store, useS } from './store'
 import { About, Aligarh, Onboarding, RouteDetail, RouteMap, Saved, StopDetail } from './screens'
 import { BusScreen, DepotDetail, Depots, Explore, Home, NearbyStops, RoutesList, SearchScreen } from './screens2'
 import { SheetHost, T } from './ui'
+import { Splash, Welcome } from './welcome'
 import { MediaGallery, MediaStore, UploadFlow } from './media'
 import { BookTrips, BookingStore, CityTicket, MyBookings, Passengers, Pay, SeatPicker, TicketScreen } from './booking'
 import { AppHeader, AuthModal, Profile } from './account'
@@ -52,9 +53,10 @@ const ROOT: Record<Tab, () => React.JSX.Element> = { home: Home, explore: Explor
 const TABS: [Tab, typeof HomeIcon, string][] = [['home', HomeIcon, 'Home'], ['explore', Compass, 'Explore'], ['depots', Building2, 'Depots'], ['saved', Heart, 'Saved'], ['profile', User, 'Profile']]
 
 function Shell() {
-  const { tab, setTab, stack, pop } = useNav(); const { tr, toast, onboarded, ready } = useS(); const ins = useSafeAreaInsets()
+  const { tab, setTab, stack, pop } = useNav(); const { tr, toast, onboarded, ready, user, guest } = useS(); const ins = useSafeAreaInsets(); const [splash, setSplash] = useState(true)
   useEffect(() => { const h = BackHandler.addEventListener('hardwareBackPress', () => { if (stack.length) { pop(); return true } if (tab !== 'home') { setTab('home'); return true } return false }); return () => h.remove() }, [stack.length, tab])
-  if (!ready) return <View style={{ flex: 1, backgroundColor: C.bg }} />
+  if (splash) return <Splash ready={ready} onDone={() => setSplash(false)} />
+  if (!user && !guest) return <Welcome />
   if (!onboarded) return <Onboarding />
   const top = stack[stack.length - 1]; const Root = ROOT[tab]
   return <View style={{ flex: 1, backgroundColor: C.bg }}>
